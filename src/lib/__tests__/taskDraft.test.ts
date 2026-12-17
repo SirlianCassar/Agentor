@@ -9,6 +9,7 @@ import {
   normalizeTaskTemplateKind,
   parseStructuredTaskDraft,
   parseStructuredTaskDraftWithLeadingContent,
+  structureTaskDraftAtCursor,
   taskSectionHasFragment,
 } from '../taskDraft'
 
@@ -52,5 +53,26 @@ describe('S-Task skeleton', () => {
   it('normalizes legacy templates without kind to F-Task', () => {
     expect(normalizeTaskTemplateKind({})).toBe('f-task')
     expect(normalizeTaskTemplateKind({ kind: 's-task' })).toBe('s-task')
+  })
+})
+
+describe('structureTaskDraftAtCursor', () => {
+  const names = defaultData.settings.taskSectionNames
+  const empty = '\n\n► ─ CASE OVERVIEW ─\n\n► ─ TIMELINE ─\n\n► ─ NEXT ─\n\n► ─ NOTES ─\n'
+
+  it('gives an empty draft the plain skeleton', () => {
+    expect(structureTaskDraftAtCursor('', 0, names)).toEqual({ value: empty, cursor: empty.indexOf('\n\n► ─ TIMELINE') + 1 })
+  })
+
+  it('keeps the empty line the agent typed in a section', () => {
+    const typed = empty.replace('OVERVIEW ─\n', 'OVERVIEW ─\n\n')
+    const cursor = typed.indexOf('► ─ TIMELINE') - 1
+    expect(structureTaskDraftAtCursor(typed, cursor, names)).toEqual({ value: typed, cursor })
+  })
+
+  it('keeps the cursor at the end of a text put in the skeleton', () => {
+    const result = structureTaskDraftAtCursor('abc', 3, names)
+    expect(result.value).toBe(empty.replace('OVERVIEW ─\n', 'OVERVIEW ─\nabc\n'))
+    expect(result.value.slice(0, result.cursor).endsWith('abc')).toBe(true)
   })
 })

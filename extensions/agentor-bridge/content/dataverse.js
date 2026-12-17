@@ -279,8 +279,11 @@ async function agentorBridgeReadCase(caseId) {
     agentorBridgeText(record["_customerid_value@Microsoft.Dynamics.CRM.lookuplogicalname"]).toLowerCase() === "account";
   const product = await agentorBridgeReadProductContact(agentorBridgeLookupId(record, "_isa_produit_contact_value"))
     .catch(() => null);
-  const contact = await agentorBridgeReadContact(agentorBridgeLookupId(record, "_primarycontactid_value"))
-    .catch(() => null);
+  // Without a primary contact, the customer of the case is the contact, as in Cairm.
+  const contactId =
+    agentorBridgeLookupId(record, "_primarycontactid_value") ||
+    (customerIsAccount ? "" : agentorBridgeLookupId(record, "_customerid_value"));
+  const contact = await agentorBridgeReadContact(contactId).catch(() => null);
   const language = await agentorBridgeReadCaseLanguage(caseId).catch(() => undefined);
   const state = Number(record.statecode);
   return {

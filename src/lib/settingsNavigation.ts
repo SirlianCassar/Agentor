@@ -105,7 +105,7 @@ export const settingsNavigation: SettingsNavSection[] = [
     items: [
       { id: 'callTemplate', label: 'Modèle d’appel', description: 'Base injectée à l’ouverture d’un nouvel appel.', icon: 'call' },
       { id: 'callHistory', label: 'Historique d’appel', description: 'Consultation et copie des derniers appels sauvegardés.', icon: 'history' },
-      { id: 'quickLinks', label: 'Liens rapides', description: 'URLs ouvertes par les boutons d’accès rapide.', icon: 'grid' },
+      { id: 'quickLinks', label: 'Liens rapides', description: 'Nom et adresse des boutons en haut à droite.', icon: 'grid' },
     ],
   },
   {

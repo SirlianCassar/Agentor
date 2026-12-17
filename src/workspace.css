@@ -328,7 +328,14 @@
 .case-bar__links {
   display: flex;
   gap: 2px;
+  min-width: 0;
   margin-right: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.case-bar__links::-webkit-scrollbar {
+  display: none;
 }
 
 .quick-link-btn img {

@@ -367,6 +367,24 @@ export const stripLegacyTaskNumbering = (value: string, sectionNames: string[]) 
   return buildStructuredTaskDraftWithTitle(title, contents, sectionNames)
 }
 
+const CURSOR_MARK = '\uE000'
+
+// The skeleton of a draft being edited, with its cursor. When the skeleton has
+// to be rebuilt, as for an empty draft, the cursor may stand alone on its line:
+// it is not content, and must not leave an empty line in the section.
+export const structureTaskDraftAtCursor = (value: string, cursor: number, sectionNames: string[]) => {
+  const structure = (text: string) => stripLegacyTaskNumbering(ensureStructuredTaskDraft(text, sectionNames), sectionNames)
+  const at = Math.max(0, Math.min(cursor, value.length))
+  const marked = structure(`${value.slice(0, at)}${CURSOR_MARK}${value.slice(at)}`)
+  const rebuilt = !hasCompleteTaskStructure(value, sectionNames) || stripLegacyTaskNumbering(value, sectionNames) !== value
+  const position = marked.indexOf(CURSOR_MARK)
+  const alone = rebuilt && marked.includes(`\n${CURSOR_MARK}\n`)
+  return {
+    value: marked.replace(alone ? `${CURSOR_MARK}\n` : CURSOR_MARK, ''),
+    cursor: position === -1 ? at : position,
+  }
+}
+
 // True when the section already holds this fragment (any trailing number is
 // ignored, so it also matches fragments saved by older numbered versions).
 export const taskSectionHasFragment = (section: string, text: string) => {

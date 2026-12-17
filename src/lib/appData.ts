@@ -12,6 +12,7 @@ import {
 import {
   buildTaskTemplateContent,
   ensureStructuredTaskDraft,
+  hasMeaningfulTaskContent,
   normalizeStoredTaskSectionNames,
   normalizeTaskSectionId,
   normalizeTaskTemplateKind,
@@ -65,7 +66,11 @@ export const normalizeTaskSectionsInData = (payload: AppData): AppData => {
   return {
     ...payload,
     categories,
-    taskDraft: ensureStructuredTaskDraft(payload.taskDraft, sectionNames),
+    // A draft without any text goes back to the plain skeleton.
+    taskDraft: ensureStructuredTaskDraft(
+      hasMeaningfulTaskContent(payload.taskDraft, sectionNames) ? payload.taskDraft : '',
+      sectionNames,
+    ),
     snippets: payload.snippets.map((snippet) => ({
       ...snippet,
       taskSectionId: normalizeTaskSectionId(snippet.taskSectionId),
@@ -205,6 +210,8 @@ export function mergeData(current: AppData, incoming: AppData) {
     settings: {
       ...current.settings,
       ...incoming.settings,
+      quickLinkLabels: { ...current.settings.quickLinkLabels, ...incoming.settings.quickLinkLabels },
+      customQuickLinks: mergeById(current.settings.customQuickLinks ?? [], incoming.settings.customQuickLinks ?? []),
     },
   }
 }

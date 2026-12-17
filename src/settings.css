@@ -568,16 +568,25 @@
 }
 
 /* Quick links */
-.setting--link label {
-  display: flex;
-  flex: 0 0 150px;
-  align-items: center;
-  gap: 10px;
+.setting--link > .setting__icon {
+  display: grid;
+  flex: 0 0 16px;
+  place-items: center;
 }
 
-.setting--link label > span {
-  width: 16px;
-  text-align: center;
+.settings .setting--link > .setting__name {
+  flex: 0 0 170px;
+  width: 170px;
+}
+
+.setting--link > .setting__end {
+  display: flex;
+  flex: 0 0 30px;
+  justify-content: flex-end;
+}
+
+.setting__add {
+  margin-top: 8px;
 }
 
 /* Suggested tags */

@@ -1,5 +1,5 @@
-// Icon of a quick link: its letter without a link, else the icon shipped with
-// Agentor, replaced by the site's own one once it has loaded.
+// Icon of a quick link: the icon shipped with Agentor, replaced by the site's
+// own one once it has loaded. Its letter without a link or without any icon.
 import { useEffect, useState } from 'react'
 import { siteIconUrl } from '../lib/quickLinkIcon'
 
@@ -27,10 +27,11 @@ export function QuickLinkIcon({ link }: QuickLinkIconProps) {
     }
   }, [siteIcon])
 
-  if (!hasLink) return <span className="quick-link__letter" aria-hidden="true">{link.label.charAt(0).toUpperCase()}</span>
+  const icon = siteIcon && loaded === siteIcon ? siteIcon : link.icon
+  if (!hasLink || !icon) return <span className="quick-link__letter" aria-hidden="true">{link.label.charAt(0).toUpperCase()}</span>
   return (
     <img
-      src={siteIcon && loaded === siteIcon ? siteIcon : link.icon}
+      src={icon}
       alt=""
       width={16}
       height={16}

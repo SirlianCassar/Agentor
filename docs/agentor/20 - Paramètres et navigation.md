@@ -39,6 +39,8 @@ L’écran SKU présente des groupes de SKU et leurs guides. Son stockage reste 
 - Historique d’appel
 - Liens rapides
 
+Liens rapides : les cinq liens d’origine se renomment (`quickLinkLabels`), les liens ajoutés sont dans `customQuickLinks`. Un nom effacé redevient celui d’origine ; un lien ajouté apparaît en haut dès qu’il a une adresse.
+
 ### Dossier et tags
 
 - Agentor Bridge

@@ -33,6 +33,8 @@ export const defaultData: AppData = {
       portal: '',
       assist: '',
     },
+    quickLinkLabels: {},
+    customQuickLinks: [],
     procedureMailtoLinks: [],
     predefinedTags: ['<CLIENT>', '<PRODUIT>', '<SERIAL>', '<FIRMWARE>', '<DRIVER>', '<DOSSIER>'],
     customerPortalCodes: [],

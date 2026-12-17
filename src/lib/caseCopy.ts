@@ -15,5 +15,13 @@ export const productCopyText = (context: CaseContext) => {
   return serial || purchase ? `SN : ${serial}\nDoP : ${purchase}` : ''
 }
 
-// Recipient, address, phone and email, else the name alone.
-export const clientCopyText = (context: CaseContext) => value(context, 'customerFull') || value(context, 'customerName')
+const RULE = '───────────────────'
+
+// Recipient, address, phone and email. The same lines are written with the name
+// alone when the CRM has not sent the address, so there is only the rest to fill.
+export const clientCopyText = (context: CaseContext) => {
+  const block = value(context, 'customerFull')
+  if (block) return block
+  const name = value(context, 'customerName')
+  return name ? [`Recipient : ${name}`, 'Address :', RULE, RULE, 'Phone : ', 'Email : '].join('\n') : ''
+}

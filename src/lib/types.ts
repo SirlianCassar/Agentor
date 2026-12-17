@@ -143,6 +143,12 @@ export interface CustomerPortalCodeLine {
   infoNote?: string
 }
 
+export interface CustomQuickLink {
+  id: string
+  label: string
+  url: string
+}
+
 export interface ProcedureMailtoLink {
   id: string
   label: string
@@ -243,6 +249,9 @@ export interface AppSettings {
   defaultSnippetInsertMode: InsertMode
   snippetCategoryDisplay: SnippetCategoryDisplay
   quickLinkUrls: Record<string, string>
+  // Names given to the five shipped links, by id.
+  quickLinkLabels: Record<string, string>
+  customQuickLinks: CustomQuickLink[]
   procedureMailtoLinks: ProcedureMailtoLink[]
   predefinedTags: string[]
   customerPortalCodes: CustomerPortalCode[]

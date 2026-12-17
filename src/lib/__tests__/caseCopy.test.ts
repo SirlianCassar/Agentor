@@ -33,8 +33,11 @@ describe('case copy', () => {
     expect(productCopyText(context({ productName: 'T598' }))).toBe('')
   })
 
-  it('copies the client block untouched, else the name', () => {
+  it('copies the client block untouched, else the same lines with the name', () => {
     expect(clientCopyText(context({ customerName: 'Camille Exemple', customerFull: client }))).toBe(client)
-    expect(clientCopyText(context({ customerName: 'Camille Exemple' }))).toBe('Camille Exemple')
+    expect(clientCopyText(context({ customerName: 'Camille Exemple' }))).toBe(
+      'Recipient : Camille Exemple\nAddress :\n───────────────────\n───────────────────\nPhone : \nEmail : ',
+    )
+    expect(clientCopyText(context({ country: 'France' }))).toBe('')
   })
 })

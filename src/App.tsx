@@ -114,7 +114,6 @@ import {
   CALL_HISTORY_LIMIT,
   PHONE_CALL_TEMPLATE,
   productEditionPlatformLabels,
-  quickLinks,
 } from './lib/constants'
 import {
   getUpdateAvailableVersionLabel,
@@ -172,6 +171,7 @@ import {
   TASK_SKELETON_BOX_INDEX,
   taskBoxUsesSkeleton,
   stripLegacyTaskNumbering,
+  structureTaskDraftAtCursor,
   taskSectionEndsWithFragment,
   taskSectionHasFragment,
   type DraftBoxSlot,
@@ -254,6 +254,7 @@ import { ProceduresSettings } from './app/settings/ProceduresSettings'
 import { PreferencesSettings } from './app/settings/PreferencesSettings'
 import { MailtoSettings } from './app/settings/MailtoSettings'
 import { QuickLinksSettings } from './app/settings/QuickLinksSettings'
+import { resolveQuickLinks } from './lib/quickLinks'
 import { CallTemplateSettings } from './app/settings/CallTemplateSettings'
 import { CallHistorySettings } from './app/settings/CallHistorySettings'
 import { SuggestedTagsSettings } from './app/settings/SuggestedTagsSettings'
@@ -1117,18 +1118,10 @@ function App() {
     () => normalizeStoredTaskSectionNames(data.settings.taskSectionNames),
     [data.settings.taskSectionNames],
   )
-  const quickLinkUrls = data.settings.quickLinkUrls ?? defaultData.settings.quickLinkUrls
+  const { quickLinkUrls, quickLinkLabels, customQuickLinks } = data.settings
   const resolvedQuickLinks = useMemo(
-    () =>
-      quickLinks.map((link) => {
-        const configuredUrl = quickLinkUrls?.[link.id]
-        const url =
-          typeof configuredUrl === 'string' && configuredUrl.trim()
-            ? configuredUrl.trim()
-            : link.defaultUrl
-        return { ...link, url }
-      }),
-    [quickLinkUrls],
+    () => resolveQuickLinks({ quickLinkUrls, quickLinkLabels, customQuickLinks }),
+    [quickLinkUrls, quickLinkLabels, customQuickLinks],
   )
   const exportFont =
     exportFontOptions.find((option) => option.value === data.settings.exportFont)?.value ??
@@ -1359,18 +1352,6 @@ function App() {
       }
     })
   }, [])
-  const updateQuickLinkUrl = useCallback(
-    (id: string, url: string) => {
-      updateSettings({
-        quickLinkUrls: {
-          ...defaultData.settings.quickLinkUrls,
-          ...(data.settings.quickLinkUrls ?? {}),
-          [id]: url,
-        },
-      })
-    },
-    [data.settings.quickLinkUrls, updateSettings],
-  )
   const saveTemplateCategory = useCallback(() => {
     const name = templateCategoryDraft.name.trim()
     if (!name) {
@@ -1544,20 +1525,6 @@ function App() {
       updateProcedureMailtoLinks(normalizedProcedureMailtos.filter((link) => link.id !== id))
     },
     [normalizedProcedureMailtos, updateProcedureMailtoLinks],
-  )
-  const resetQuickLinkUrl = useCallback(
-    (id: string) => {
-      const quickLink = quickLinks.find((link) => link.id === id)
-      if (!quickLink) return
-      updateSettings({
-        quickLinkUrls: {
-          ...defaultData.settings.quickLinkUrls,
-          ...(data.settings.quickLinkUrls ?? {}),
-          [id]: quickLink.defaultUrl,
-        },
-      })
-    },
-    [data.settings.quickLinkUrls, updateSettings],
   )
   const updateTagSuggestionFromTarget = useCallback(
     (
@@ -2344,13 +2311,12 @@ function App() {
   const normalizeTaskDraftWithCursor = useCallback(
     (value: string, cursor: number, useSkeleton: boolean) => {
       const marker = '\uE000'
-      const safeCursor = Math.max(0, Math.min(cursor, value.length))
-      const markedValue = `${value.slice(0, safeCursor)}${marker}${value.slice(safeCursor)}`
-      const structuredNext = useSkeleton ? ensureStructuredTaskDraft(markedValue, taskSectionNames) : markedValue
-      const timelineNext = useSkeleton
-        ? stripLegacyTaskNumbering(structuredNext, taskSectionNames)
-        : structuredNext
-      const normalizedMarkedValue = normalizeTokenSpacing(timelineNext)
+      const { value: structured, cursor: safeCursor } = useSkeleton
+        ? structureTaskDraftAtCursor(value, cursor, taskSectionNames)
+        : { value, cursor: Math.max(0, Math.min(cursor, value.length)) }
+      const normalizedMarkedValue = normalizeTokenSpacing(
+        `${structured.slice(0, safeCursor)}${marker}${structured.slice(safeCursor)}`,
+      )
       const nextCursor = normalizedMarkedValue.indexOf(marker)
       return {
         value: normalizedMarkedValue.replace(marker, ''),
@@ -4736,10 +4702,7 @@ function App() {
             ) : null}
 
             {editTab === 'quickLinks' ? (
-              <QuickLinksSettings
-                quickLinkUrls={quickLinkUrls} resetQuickLinkUrl={resetQuickLinkUrl}
-                updateQuickLinkUrl={updateQuickLinkUrl}
-              />
+              <QuickLinksSettings settings={data.settings} updateSettings={updateSettings} />
             ) : null}
 
             {editTab === 'procedureMailtos' ? (

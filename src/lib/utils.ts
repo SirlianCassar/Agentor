@@ -1,3 +1,4 @@
+import { normalizeCustomQuickLinks } from './quickLinks'
 import type { AppData } from './types'
 
 /* Palette harmonisée en oklch (luminosité/chroma alignés, teintes réparties) —
@@ -452,6 +453,8 @@ export function normalizeData(raw: Partial<AppData> | null | undefined, fallback
         raw.settings?.quickLinkUrls,
         fallback.settings.quickLinkUrls,
       ),
+      quickLinkLabels: normalizeStringRecord(raw.settings?.quickLinkLabels, {}),
+      customQuickLinks: normalizeCustomQuickLinks(raw.settings?.customQuickLinks),
       procedureMailtoLinks: Array.isArray(raw.settings?.procedureMailtoLinks)
         ? raw.settings.procedureMailtoLinks
         : fallback.settings.procedureMailtoLinks,
