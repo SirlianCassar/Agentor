@@ -188,7 +188,6 @@ export function MailTemplatesSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <div className="token-buttons">
               <button
@@ -237,7 +236,7 @@ export function MailTemplatesSettings({
         <div className="list-card__body">
           {isTemplateSelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez un template mail ou créez-en un avec Nouveau.
+              Choisis un modèle de mail, ou crée-en un.
             </div>
           ) : (
             <div className="form">
@@ -472,7 +471,7 @@ export function MailTemplatesSettings({
                   return next ? (
                     <button
                       type="button"
-                      className="btn btn--ghost btn--small btn--with-icon"
+                      className="btn btn--small btn--with-icon"
                       onClick={() =>
                         setTemplateDraft((prev) => ({
                           ...prev,
@@ -489,7 +488,7 @@ export function MailTemplatesSettings({
               <section className="content-sequence-editor">
                 <div className="content-sequence-editor__head">
                   <strong>Task associée</strong>
-                  <span>Choisissez comment ce mail alimente la task.</span>
+                  <span>Ce que ce mail ajoute à la tâche.</span>
                 </div>
                 <div className="content-mode-tabs" role="tablist" aria-label="Mode d’import de la task">
                   {([

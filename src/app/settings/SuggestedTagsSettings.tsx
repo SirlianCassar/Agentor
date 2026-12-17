@@ -1,6 +1,7 @@
 // Settings › Tags proposés while typing.
 import type { Dispatch, SetStateAction } from 'react'
-import { ButtonIcon, DeleteIcon } from '../../components/AppIcons'
+import { UiIcon } from '../../components/UiIcon'
+import { tokenReferenceItems } from '../../lib/settingsNavigation'
 import { highlightText } from '../../lib/utils'
 
 export interface SuggestedTagsSettingsProps {
@@ -19,59 +20,51 @@ export function SuggestedTagsSettings({
   setPredefinedTagDraft,
 }: SuggestedTagsSettingsProps) {
   return (
-    <div className="modal__grid modal__grid--single">
-      <div className="list-card list-card--form">
-        <div className="list-card__header">
-          <div className="list-card__title">Gestion</div>
-        </div>
-        <div className="list-card__body">
-          <div className="tag-settings">
-            <div className="tag-settings__composer">
-              <input
-                className="input"
-                placeholder="Ex: CLIENT ou <CLIENT>"
-                value={predefinedTagDraft}
-                onChange={(event) => setPredefinedTagDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  handleAddPredefinedTag()
-                }}
-              />
-              <button
-                className="btn btn--primary btn--small btn--with-icon"
-                type="button"
-                onClick={handleAddPredefinedTag}
-              >
-                <ButtonIcon name="add" />
-                Ajouter
-              </button>
-            </div>
-            <div className="tag-settings__list">
-              {predefinedTags.length ? (
-                predefinedTags.map((tag) => (
-                  <div className="tag-settings__item" key={tag}>
-                    <div
-                      className="tag-settings__token settings-token-preview"
-                      dangerouslySetInnerHTML={{ __html: highlightText(tag) }}
-                    />
-                    <button
-                      className="icon-btn-sm danger"
-                      type="button"
-                      title="Supprimer"
-                      onClick={() => handleRemovePredefinedTag(tag)}
-                    >
-                  <DeleteIcon />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-state">Aucun tag prédéfini enregistré.</div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="settings-form">
+      <section>
+        <p className="settings-form__intro">Proposés pendant la saisie d’un mail ou d’une tâche, dès que tu tapes « &lt; ».</p>
+        <form
+          className="tag-add"
+          onSubmit={(event) => {
+            event.preventDefault()
+            handleAddPredefinedTag()
+          }}
+        >
+          <input
+            className="input"
+            placeholder="CLIENT"
+            aria-label="Nouveau tag"
+            value={predefinedTagDraft}
+            onChange={(event) => setPredefinedTagDraft(event.target.value)}
+          />
+          <button className="btn" type="submit">Ajouter</button>
+        </form>
+        {predefinedTags.length ? (
+          <ul className="tag-list">
+            {predefinedTags.map((tag) => (
+              <li key={tag}>
+                <span className="settings-token-preview" dangerouslySetInnerHTML={{ __html: highlightText(tag) }} />
+                <button type="button" className="icon-btn-sm danger" title="Supprimer" aria-label={`Supprimer ${tag}`} onClick={() => handleRemovePredefinedTag(tag)}>
+                  <UiIcon name="delete" weight="regular" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty-state">Aucun tag.</p>
+        )}
+      </section>
+      <section>
+        <h3>Écriture dans les textes</h3>
+        <ul className="token-legend">
+          {tokenReferenceItems.map((item) => (
+            <li key={item.token}>
+              <span className="settings-token-preview" dangerouslySetInnerHTML={{ __html: highlightText(item.token) }} />
+              {item.description}
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

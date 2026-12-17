@@ -1,8 +1,8 @@
-// Price calculator, top to bottom: one card per spare part (price, Standard
-// and Express shipping, import fee), the extra fees added when needed, then
-// the totals with and without VAT for each shipping option.
+// Price calculator: the spare parts (price, Standard and Express shipping,
+// import fee) and the extra fees on one side, the totals with and without VAT
+// for each shipping option on the other, below when there is no room.
 import type { ClipboardEvent } from 'react'
-import { ButtonIcon, CopyIcon, DeleteIcon } from '../../components/AppIcons'
+import { UiIcon } from '../../components/UiIcon'
 import {
   DASHBOARD_CALCULATOR_SHIPPING_OPTIONS,
   type DashboardCalculatorCopyKey,
@@ -15,7 +15,6 @@ import {
 import { formatEuroAmount } from '../../lib/formatting'
 
 export interface CalculatorPanelProps {
-  title: string
   items: DashboardCalculatorItem[]
   fees: DashboardCalculatorFee[]
   totals: DashboardCalculatorTotals
@@ -42,7 +41,6 @@ const priceFields: Array<{ field: DashboardCalculatorPriceField; label: string; 
 ]
 
 export function CalculatorPanel({
-  title,
   items,
   fees,
   totals,
@@ -65,8 +63,7 @@ export function CalculatorPanel({
       aria-label={`Copier ${label}`}
       onClick={() => void onCopy(key, value)}
     >
-      <strong>{formatEuroAmount(value)}</strong>
-      <CopyIcon />
+      {formatEuroAmount(value)}
     </button>
   )
   const resultRow = (
@@ -77,16 +74,10 @@ export function CalculatorPanel({
     keys: [DashboardCalculatorCopyKey, DashboardCalculatorCopyKey],
     total = false,
   ) => (
-    <div className={`calc-result${total ? ' calc-result--total' : ''}`}>
-      <span className="calc-result__label">{label}</span>
-      <span className="calc-result__cell">
-        <small>HT</small>
-        {amount(keys[0], ht, `${copyLabel} HT`)}
-      </span>
-      <span className="calc-result__cell">
-        <small>TTC</small>
-        {amount(keys[1], ttc, `${copyLabel} TTC`)}
-      </span>
+    <div className={`calc-result${total ? ' is-total' : ''}`}>
+      <span>{label}</span>
+      {amount(keys[0], ht, `${copyLabel} HT`)}
+      {amount(keys[1], ttc, `${copyLabel} TTC`)}
     </div>
   )
   const pasteIntoItem = (id: string) => (event: ClipboardEvent<HTMLInputElement>) => {
@@ -95,170 +86,153 @@ export function CalculatorPanel({
   }
 
   return (
-    <article className="workspace-dashboard__panel workspace-dashboard__panel--calculator">
-      <div className="workspace-dashboard__panel-title">{title}</div>
-      <div className="calc">
-        <div className="calc__scroll">
-          <section className="calc__section" aria-label="Pièces">
-            <div className="calc__section-head">
-              <span className="calc__section-title">Pièces</span>
-              <button
-                className="btn btn--ghost btn--small btn--with-icon calc__paste"
-                type="button"
-                title="Remplir une pièce avec le prix copié dans Portal (bouton copier de Cairm)"
-                onClick={onPasteFromPortal}
-              >
-                <ButtonIcon name="portal" />
-                Coller depuis Portal
-              </button>
-            </div>
-            {items.map((item, index) => {
-              const quantity = getDashboardCalculatorQuantity(item.quantity)
-              const name = item.partName.trim()
-              const sku = item.sku.trim()
-              return (
-                <div className="calc-card" key={item.id}>
-                  <div className="calc-card__head">
-                    <span className="calc-card__index" title={name || undefined}>
-                      <span className="calc-card__name">{name || `Pièce ${index + 1}`}</span>
-                      {sku ? <small className="calc-card__sku">{sku}</small> : null}
-                    </span>
-                    <div className="calc-card__quantity" aria-label={`Quantité ligne ${index + 1}`}>
-                      <button
-                        type="button"
-                        title="Réduire la quantité"
-                        aria-label={`Réduire la quantité ligne ${index + 1}`}
-                        disabled={quantity <= 1}
-                        onClick={() => onAdjustQuantity(item.id, -1)}
-                      >
-                        −
-                      </button>
-                      <span>×{quantity}</span>
-                      <button
-                        type="button"
-                        title="Augmenter la quantité"
-                        aria-label={`Augmenter la quantité ligne ${index + 1}`}
-                        disabled={quantity >= 99}
-                        onClick={() => onAdjustQuantity(item.id, 1)}
-                      >
-                        +
-                      </button>
-                    </div>
-                    <button
-                      className="calc-card__remove"
-                      type="button"
-                      title="Supprimer cette pièce"
-                      aria-label={`Supprimer la pièce ${index + 1}`}
-                      onClick={() => onRemoveItem(item.id)}
-                    >
-                      <DeleteIcon />
-                    </button>
-                  </div>
-                  <div className="calc-card__fields">
-                    {priceFields.map(({ field, label, aria, placeholder }) => (
-                      <label className="calc-field" key={field}>
-                        <span className="calc-field__label">{label}</span>
-                        <input
-                          className="input calc-field__input"
-                          value={item[field]}
-                          onChange={(event) => onUpdateItem(item.id, field, event.target.value)}
-                          onPaste={pasteIntoItem(item.id)}
-                          placeholder={placeholder}
-                          inputMode="decimal"
-                          aria-label={`${aria} ligne ${index + 1}`}
-                        />
-                        <span className="calc-field__unit">€</span>
-                      </label>
-                    ))}
-                  </div>
+    <div className="calc">
+      <div className="calc__input">
+        <div className="tool__bar">
+          <button className="tool-btn" type="button" onClick={onAddItem}>
+            <UiIcon name="add" weight="bold" />
+            Pièce
+          </button>
+          <button
+            className="tool-btn"
+            type="button"
+            title="Remplir une pièce avec le prix copié dans Portal (bouton copier de Cairm)"
+            onClick={onPasteFromPortal}
+          >
+            Coller depuis Portal
+          </button>
+        </div>
+        {items.map((item, index) => {
+          const quantity = getDashboardCalculatorQuantity(item.quantity)
+          const name = item.partName.trim()
+          const sku = item.sku.trim()
+          return (
+            <section className="calc-item" key={item.id} aria-label={name || `Pièce ${index + 1}`}>
+              <header>
+                <h3 title={name || undefined}>{name || `Pièce ${index + 1}`}</h3>
+                {sku ? <span className="calc-item__sku">{sku}</span> : null}
+                <div className="calc-quantity" role="group" aria-label={`Quantité ligne ${index + 1}`}>
+                  <button
+                    type="button"
+                    title="Réduire la quantité"
+                    aria-label={`Réduire la quantité ligne ${index + 1}`}
+                    disabled={quantity <= 1}
+                    onClick={() => onAdjustQuantity(item.id, -1)}
+                  >
+                    −
+                  </button>
+                  <span>{quantity}</span>
+                  <button
+                    type="button"
+                    title="Augmenter la quantité"
+                    aria-label={`Augmenter la quantité ligne ${index + 1}`}
+                    disabled={quantity >= 99}
+                    onClick={() => onAdjustQuantity(item.id, 1)}
+                  >
+                    +
+                  </button>
                 </div>
-              )
-            })}
-            <button className="btn btn--ghost btn--small btn--with-icon calc__add" type="button" onClick={onAddItem}>
-              <ButtonIcon name="add" />
-              Ajouter une pièce
-            </button>
-          </section>
-
-          {fees.length > 0 ? <section className="calc__section" aria-label="Frais">
-            <div className="calc__section-title">Frais</div>
+                <button
+                  className="tool-icon-btn tool-icon-btn--danger"
+                  type="button"
+                  title="Supprimer cette pièce"
+                  aria-label={`Supprimer la pièce ${index + 1}`}
+                  onClick={() => onRemoveItem(item.id)}
+                >
+                  <UiIcon name="delete" weight="regular" />
+                </button>
+              </header>
+              <div className="calc-item__fields">
+                {priceFields.map(({ field, label, aria, placeholder }) => (
+                  <label className="calc-field" key={field}>
+                    <span>{label}</span>
+                    <input
+                      className="tool-input"
+                      value={item[field]}
+                      onChange={(event) => onUpdateItem(item.id, field, event.target.value)}
+                      onPaste={pasteIntoItem(item.id)}
+                      placeholder={placeholder}
+                      inputMode="decimal"
+                      aria-label={`${aria} ligne ${index + 1}`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
+          )
+        })}
+        {fees.length ? (
+          <section className="calc-fees" aria-label="Frais">
+            <h3>Frais</h3>
             {fees.map((fee, index) => (
               <div className="calc-fee" key={fee.id}>
                 <input
-                  className="input calc-fee__label"
+                  className="tool-input"
                   value={fee.label}
                   onChange={(event) => onUpdateFee(fee.id, 'label', event.target.value)}
                   placeholder="Nom des frais"
                   aria-label={`Nom des frais ${index + 1}`}
                 />
                 <input
-                  className="input calc-fee__amount"
+                  className="tool-input"
                   value={fee.amount}
                   onChange={(event) => onUpdateFee(fee.id, 'amount', event.target.value)}
                   placeholder="0,00"
                   inputMode="decimal"
                   aria-label={`Montant des frais ${index + 1}`}
                 />
-                <span className="calc-field__unit">€</span>
                 <button
-                  className="calc-card__remove"
+                  className="tool-icon-btn tool-icon-btn--danger"
                   type="button"
                   title="Retirer ces frais"
                   aria-label={`Retirer les frais ${index + 1}`}
                   onClick={() => onRemoveFee(fee.id)}
                 >
-                  <DeleteIcon />
+                  <UiIcon name="delete" weight="regular" />
                 </button>
               </div>
             ))}
-          </section> : null}
-        </div>
-
-        <section className="calc__results" aria-label="Totaux">
-          {resultRow('Pièces', 'pièces', totals.productsHt, totals.productsTtc, ['productsHt', 'productsTtc'])}
-          {fees.length ? resultRow('Frais', 'frais', totals.feesHt, totals.feesTtc, ['feesHt', 'feesTtc']) : null}
-          <div className="calc-options">
-            {DASHBOARD_CALCULATOR_SHIPPING_OPTIONS.map(({ option, label }) => {
-              const optionTotals = totals[option]
-              const lower = label.toLowerCase()
-              return (
-                <div className={`calc-option calc-option--${option}`} key={option} aria-label={`Livraison ${lower}`}>
-                  <div className="calc-option__title">
-                    <span>
-                      Livraison {lower}
-                      {totals.hasImportFee ? <em> · import inclus</em> : null}
-                    </span>
-                    {optionTotals.incomplete ? (
-                      <small className="calc-option__warning" title={`Une pièce n'a pas de prix de livraison ${lower}.`}>
-                        Prix manquant
-                      </small>
-                    ) : null}
-                  </div>
-                  {resultRow(
-                    'Livraison',
-                    `livraison ${lower}`,
-                    optionTotals.shippingHt,
-                    optionTotals.shippingTtc,
-                    [`${option}ShippingHt`, `${option}ShippingTtc`],
-                  )}
-                  {resultRow(
-                    'Total',
-                    `total ${lower}`,
-                    optionTotals.totalHt,
-                    optionTotals.totalTtc,
-                    [`${option}TotalHt`, `${option}TotalTtc`],
-                    true,
-                  )}
-                </div>
-              )
-            })}
-          </div>
-          <p className="calc__rule">
-            Livraison : la plus chère en entier, les suivantes à moitié prix
-            {totals.hasImportFee ? ", frais d'import inclus" : ''}.
-          </p>
-        </section>
+          </section>
+        ) : null}
       </div>
-    </article>
+
+      <section className="calc__results" aria-label="Totaux">
+        <div className="calc-result calc-result--head" aria-hidden="true">
+          <span />
+          <span>HT</span>
+          <span>TTC</span>
+        </div>
+        {resultRow('Pièces', 'pièces', totals.productsHt, totals.productsTtc, ['productsHt', 'productsTtc'])}
+        {fees.length ? resultRow('Frais', 'frais', totals.feesHt, totals.feesTtc, ['feesHt', 'feesTtc']) : null}
+        {DASHBOARD_CALCULATOR_SHIPPING_OPTIONS.map(({ option, label }) => {
+          const optionTotals = totals[option]
+          const lower = label.toLowerCase()
+          return (
+            <div className="calc-option" key={option} role="group" aria-label={`Livraison ${lower}`}>
+              {resultRow(
+                `Livraison ${lower}`,
+                `livraison ${lower}`,
+                optionTotals.shippingHt,
+                optionTotals.shippingTtc,
+                [`${option}ShippingHt`, `${option}ShippingTtc`],
+              )}
+              {resultRow(
+                `Total ${lower}`,
+                `total ${lower}`,
+                optionTotals.totalHt,
+                optionTotals.totalTtc,
+                [`${option}TotalHt`, `${option}TotalTtc`],
+                true,
+              )}
+              {optionTotals.incomplete ? <p className="calc-option__warning">Une pièce n’a pas de prix de livraison {lower}.</p> : null}
+            </div>
+          )
+        })}
+        <p className="calc__rule">
+          Livraison : la plus chère en entier, les suivantes à moitié prix
+          {totals.hasImportFee ? ", frais d'import inclus" : ''}.
+        </p>
+      </section>
+    </div>
   )
 }

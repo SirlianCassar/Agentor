@@ -144,7 +144,7 @@ export function TroubleshootgunSettings({
                 </div>
               ))
             ) : (
-              <div className="empty-state">Créez un premier produit.</div>
+              <div className="empty-state">Ajoute un premier produit.</div>
             )}
           </div>
         </div>
@@ -189,7 +189,7 @@ export function TroubleshootgunSettings({
               ))
             ) : (
               <div className="empty-state">
-                {folder ? 'Créez le premier template de ce produit.' : 'Sélectionnez un produit.'}
+                {folder ? 'Aucun modèle pour ce produit.' : 'Choisis un produit.'}
               </div>
             )}
           </div>
@@ -198,7 +198,7 @@ export function TroubleshootgunSettings({
 
       <div className="list-card list-card--form troubleshootgun-settings__editor">
         <div className="list-card__header">
-          <div className="list-card__title">Détails du template</div>
+          <div className="list-card__title">Modèle</div>
           {template ? (
             <button
               className="btn btn--danger btn--small btn--with-icon"
@@ -296,7 +296,7 @@ export function TroubleshootgunSettings({
             </div>
           ) : (
             <div className="empty-state">
-              Sélectionnez un produit puis créez ou choisissez un template.
+              Choisis un modèle, ou crée-en un.
             </div>
           )}
         </div>

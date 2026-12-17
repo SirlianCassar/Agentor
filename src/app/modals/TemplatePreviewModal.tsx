@@ -13,7 +13,7 @@ export interface TemplatePreviewModalProps {
   taskSectionNames: string[]
   templatePreview: TemplatePreviewState
   troubleshootgunFolders: TroubleshootgunFolder[]
-  // Shown in the contextual panel; a mail already started gets the template at the cursor.
+  // A mail already started gets the template at the cursor.
   mailHasContent?: boolean
   // The merged CRM template, when that is what is being previewed.
   crmTemplate?: MailTemplate | null
@@ -46,177 +46,108 @@ export function TemplatePreviewModal({
     template.taskImportMode === 'custom' ||
     template.taskImportMode === 'sections' ||
     (template.taskCustom ?? (!!template.taskText && !template.taskTemplateId))
-  const subtitle = isCrmTemplate
-    ? 'Corps fusionné par le CRM. Les emplacements restants sont à compléter.'
-    : templateUsesCustomTask
-      ? 'Le contenu sera ajouté aux sections choisies.'
-      : 'La task complète sera importée.'
-  const content = (
-      <div
-        className="modal troubleshootgun-preview-modal troubleshootgun-preview-modal--panel"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="context-panel__note">{subtitle}</p>
-        <div className="troubleshootgun-preview-modal__body">
-          <div className="troubleshootgun-preview-modal__grid">
-            <section className="troubleshootgun-preview-modal__section">
-              <div className="troubleshootgun-preview-modal__label template-language-head">
-                <span>Mail</span>
-                {versions.length > 1 ? (
-                  <span className="template-language-tabs" role="tablist" aria-label="Langue du mail">
-                    {versions.map((version) => (
-                      <button
-                        key={version.language}
-                        type="button"
-                        role="tab"
-                        aria-selected={templatePreview.language === version.language}
-                        className={`template-language-tab${
-                          templatePreview.language === version.language ? ' is-active' : ''
-                        }`}
-                        title={templateLanguageLabel(version.language)}
-                        onClick={() => {
-                          writeStoredTemplateLanguage(version.language)
-                          setTemplatePreview((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  language: version.language,
-                                  selectedEmailLines: version.content
-                                    .split(/\r?\n/)
-                                    .map((line) => Boolean(line.trim())),
-                                }
-                              : prev,
-                          )
-                        }}
-                      >
-                        {version.language.toUpperCase()}
-                      </button>
-                    ))}
-                  </span>
-                ) : null}
-              </div>
-              <div className="troubleshootgun-preview-sections">
-                {emailLines.map((line, index) =>
-                  !line.trim() ? null : (
-                    <label className="troubleshootgun-preview-section" key={`${line}-${index}`}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(templatePreview.selectedEmailLines[index])}
-                        onChange={(event) =>
-                          setTemplatePreview((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  selectedEmailLines: prev.selectedEmailLines.map((checked, lineIndex) =>
-                                    lineIndex === index ? event.target.checked : checked,
-                                  ),
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                      <span className="troubleshootgun-preview-section__body">
-                        <span
-                          className="troubleshootgun-preview-modal__content"
-                          dangerouslySetInnerHTML={{
-                            __html: highlightText(line.trim()),
-                          }}
-                        />
-                      </span>
-                    </label>
-                  )
-                )}
-              </div>
-            </section>
-            <section
-              className={`troubleshootgun-preview-modal__section troubleshootgun-preview-modal__section--task${
-                templatePreview.importTask ? '' : ' is-disabled'
-              }`}
-            >
-              <div className="troubleshootgun-preview-modal__label troubleshootgun-preview-modal__label--task">
-                <span>Task</span>
-                <label className="import-task-toggle">
-                  <input
-                    type="checkbox"
-                    checked={templatePreview.importTask}
-                    onChange={(event) =>
-                      setTemplatePreview((prev) =>
-                        prev ? { ...prev, importTask: event.target.checked } : prev,
-                      )
-                    }
-                  />
-                  <span>{templateUsesCustomTask ? 'Ajouter aux sections' : 'Importer la task'}</span>
-                </label>
-              </div>
-              <div className="troubleshootgun-preview-sections">
-                {TASK_SECTION_IDS.map((sectionId, index) => (
-                  <label className="troubleshootgun-preview-section" key={sectionId}>
-                    <input
-                      type="checkbox"
-                      checked={
-                        templatePreview.importTask &&
-                        Boolean(templatePreview.selectedTaskSections[index])
-                      }
-                      disabled={!templatePreview.importTask || !taskSections[index]?.trim()}
-                      onChange={(event) =>
-                        setTemplatePreview((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                selectedTaskSections: prev.selectedTaskSections.map((checked, sectionIndex) =>
-                                  sectionIndex === index ? event.target.checked : checked,
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                    <span className="troubleshootgun-preview-section__body">
-                      <strong>
-                        {getTaskSectionLabel(sectionId, taskSectionNames)}
-                      </strong>
-                      <span
-                        className="troubleshootgun-preview-modal__content"
-                        dangerouslySetInnerHTML={{
-                          __html: highlightText(taskSections[index]?.trim() || 'Section vide'),
-                        }}
-                      />
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </section>
-          </div>
-          <div className="troubleshootgun-preview-modal__actions">
-            <button className="ghost" type="button" onClick={() => setTemplatePreview(null)}>
-              Annuler
-            </button>
-            {mailHasContent ? (
-              <button className="ghost" type="button" onClick={() => importTemplatePreview('replace')}>
-                Remplacer le mail
-              </button>
-            ) : null}
-            {isCrmTemplate && onComposeInCrm ? (
-              <button
-                className="ghost"
-                type="button"
-                title="Écrit l’objet et le corps dans le formulaire de mail du CRM, sans l’envoyer"
-                onClick={onComposeInCrm}
-              >
-                Poser dans le CRM
-              </button>
-            ) : null}
-            <button
-              className="primary"
-              type="button"
-              title={mailHasContent ? 'Insère le template à la place du curseur dans le mail' : undefined}
-              onClick={() => importTemplatePreview(mailHasContent ? 'insert' : 'replace')}
-            >
-              {mailHasContent ? 'Insérer' : 'Importer'}
-            </button>
-          </div>
-        </div>
-      </div>
+  const setLine = (index: number, checked: boolean) =>
+    setTemplatePreview((prev) =>
+      prev ? { ...prev, selectedEmailLines: prev.selectedEmailLines.map((value, line) => (line === index ? checked : value)) } : prev,
+    )
+  const setSection = (index: number, checked: boolean) =>
+    setTemplatePreview((prev) =>
+      prev ? { ...prev, selectedTaskSections: prev.selectedTaskSections.map((value, section) => (section === index ? checked : value)) } : prev,
+    )
+
+  return (
+    <div className="preview">
+      <section className="preview__part" aria-label="Mail">
+        <header>
+          <h3>Mail</h3>
+          {versions.length > 1 ? (
+            <div className="tool-switch" role="group" aria-label="Langue du mail">
+              {versions.map((version) => (
+                <button
+                  key={version.language}
+                  type="button"
+                  aria-pressed={templatePreview.language === version.language}
+                  title={templateLanguageLabel(version.language)}
+                  onClick={() => {
+                    writeStoredTemplateLanguage(version.language)
+                    setTemplatePreview((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            language: version.language,
+                            selectedEmailLines: version.content.split(/\r?\n/).map((line) => Boolean(line.trim())),
+                          }
+                        : prev,
+                    )
+                  }}
+                >
+                  {version.language.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </header>
+        {isCrmTemplate ? <p className="preview__note">Déjà rempli par le CRM. Les emplacements restants sont à compléter.</p> : null}
+        {emailLines.map((line, index) =>
+          line.trim() ? (
+            <label className="preview__line" key={`${line}-${index}`}>
+              <input type="checkbox" checked={Boolean(templatePreview.selectedEmailLines[index])} onChange={(event) => setLine(index, event.target.checked)} />
+              <span dangerouslySetInnerHTML={{ __html: highlightText(line.trim()) }} />
+            </label>
+          ) : null,
+        )}
+      </section>
+
+      <section className={`preview__part${templatePreview.importTask ? '' : ' is-off'}`} aria-label="Tâche">
+        <header>
+          <label className="preview__toggle" title={templateUsesCustomTask ? 'Ajoute le contenu aux sections cochées' : 'Importe la tâche complète'}>
+            <input
+              type="checkbox"
+              checked={templatePreview.importTask}
+              onChange={(event) => setTemplatePreview((prev) => (prev ? { ...prev, importTask: event.target.checked } : prev))}
+            />
+            <h3>Tâche</h3>
+          </label>
+        </header>
+        {TASK_SECTION_IDS.map((sectionId, index) => {
+          const text = taskSections[index]?.trim()
+          return (
+            <label className={`preview__line${text ? '' : ' is-empty'}`} key={sectionId}>
+              <input
+                type="checkbox"
+                checked={templatePreview.importTask && Boolean(templatePreview.selectedTaskSections[index])}
+                disabled={!templatePreview.importTask || !text}
+                onChange={(event) => setSection(index, event.target.checked)}
+              />
+              <span>
+                <strong>{getTaskSectionLabel(sectionId, taskSectionNames)}</strong>
+                {text ? <span dangerouslySetInnerHTML={{ __html: highlightText(text) }} /> : null}
+              </span>
+            </label>
+          )
+        })}
+      </section>
+
+      <footer className="popup__actions">
+        {isCrmTemplate && onComposeInCrm ? (
+          <button className="tool-btn" type="button" title="Écrit l’objet et le corps dans le formulaire de mail du CRM, sans l’envoyer" onClick={onComposeInCrm}>
+            Poser dans le CRM
+          </button>
+        ) : null}
+        {mailHasContent ? (
+          <button className="tool-btn" type="button" onClick={() => importTemplatePreview('replace')}>
+            Remplacer le mail
+          </button>
+        ) : null}
+        <button
+          className="tool-btn tool-btn--main"
+          type="button"
+          title={mailHasContent ? 'Insère le modèle à la place du curseur dans le mail' : undefined}
+          onClick={() => importTemplatePreview(mailHasContent ? 'insert' : 'replace')}
+        >
+          {mailHasContent ? 'Insérer' : 'Importer'}
+        </button>
+      </footer>
+    </div>
   )
-  return content
 }

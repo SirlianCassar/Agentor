@@ -4,29 +4,22 @@ Le menu Paramètres est organisé par domaine. Seuls les écrans présents dans 
 
 ## Arborescence
 
-### Accueil
+### Général
 
-- Accueil
-- Affichage et préférence
+- Affichage
+- Données et sauvegarde
 - Mise à jour
 
-### Contenu
+### Bibliothèque
 
-- Catégories Snippets
-- Snippets
-- Catégories Mail
-- Mails
-- Catégories de S-Task
-- S-Task
-- Mise en forme S-Task
-- Catégories de F-Task
-- F-Task
+- Contenus
+- Mails, avec leurs catégories
+- Snippets, avec leurs catégories
+- S-Task, avec leurs catégories et leur mise en forme
+- F-Task, avec leurs catégories
+- Troubleshotgun
 
-### Troubleshotgun
-
-- Produits
-
-La notion de produit est déclarée uniquement dans ce domaine. Un produit Troubleshotgun regroupe ses dossiers et ses templates mail dédiés.
+La notion de produit est déclarée uniquement dans Troubleshotgun. Un produit y regroupe ses modèles de mail.
 
 ### Procédures
 
@@ -35,16 +28,25 @@ La notion de produit est déclarée uniquement dans ce domaine. Un produit Troub
 
 ### Catalogue
 
-- SKU’s
-- News
+- SKU
+- Notes
 
-L’écran SKU’s présente des groupes de SKU et leurs guides. Son stockage reste compatible avec l’ancien catalogue Spare Parts.
+L’écran SKU présente des groupes de SKU et leurs guides. Son stockage reste compatible avec l’ancien catalogue Spare Parts. Notes reprend le stockage de News (`dashboardNews`), avec un genre : note, lien ou texte à copier.
 
 ### Support
 
-- Call template
+- Modèle d’appel
 - Historique d’appel
 - Liens rapides
+
+### Dossier et tags
+
+- Agentor Bridge
+- Données importées
+- Modèles du CRM
+- Tags du dossier
+- Noms de produits
+- Tags proposés
 
 ## Domaines retirés de la navigation
 

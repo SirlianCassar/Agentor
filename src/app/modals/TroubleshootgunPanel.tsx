@@ -1,25 +1,19 @@
-// Troubleshotgun: products, their mail templates and the preview.
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { getTemplateTaskSections } from '../../lib/taskDraft'
-import type { AppData, MailTemplate, TroubleshootgunFolder } from '../../lib/types'
-import { highlightText } from '../../lib/utils'
+// Troubleshotgun: the products, and the mail templates of the one chosen.
+// Picking a template opens its preview, where it is imported.
+import type { Dispatch, SetStateAction } from 'react'
+import type { MailTemplate, TroubleshootgunFolder } from '../../lib/types'
 
 export interface TroubleshootgunPanelProps {
-  data: AppData
   openTemplatePreview: (template: MailTemplate, folderId?: string) => void
   selectedTroubleshootgunFolderId: string | null
+  // The template opened last, still marked when coming back to the list.
   selectedTroubleshootgunTemplateId: string | null
   setSelectedTroubleshootgunFolderId: Dispatch<SetStateAction<string | null>>
   setSelectedTroubleshootgunTemplateId: Dispatch<SetStateAction<string | null>>
   troubleshootgunFolders: TroubleshootgunFolder[]
 }
 
-type TroubleshootgunStep = 'products' | 'templates' | 'preview'
-
-// In the contextual panel, three successive steps: product, template,
-// preview. It stays open after an import, to pick the next step.
 export function TroubleshootgunPanel({
-  data,
   openTemplatePreview,
   selectedTroubleshootgunFolderId,
   selectedTroubleshootgunTemplateId,
@@ -27,108 +21,51 @@ export function TroubleshootgunPanel({
   setSelectedTroubleshootgunTemplateId,
   troubleshootgunFolders,
 }: TroubleshootgunPanelProps) {
-  const activeFolder = troubleshootgunFolders.find((folder) => folder.id === selectedTroubleshootgunFolderId)
-  // Opens on the folder already chosen (the case's product, or the one used last).
-  const [step, setStep] = useState<TroubleshootgunStep>(activeFolder ? 'templates' : 'products')
-  const activeTemplate = activeFolder?.templates.find((template) => template.id === selectedTroubleshootgunTemplateId)
-  const shownStep: TroubleshootgunStep =
-    step === 'preview' && !activeTemplate ? (activeFolder ? 'templates' : 'products') : step === 'templates' && !activeFolder ? 'products' : step
-  const taskLineCount = activeTemplate
-    ? getTemplateTaskSections(activeTemplate, data.taskTemplates).filter((section) => section.trim()).length
-    : 0
+  // The first one is the product of the case, when it is known.
+  const activeFolder = troubleshootgunFolders.find((folder) => folder.id === selectedTroubleshootgunFolderId) ?? troubleshootgunFolders[0]
 
+  if (!activeFolder) return <p className="tool-empty">Aucun produit. Ils s’ajoutent dans les Paramètres, page Troubleshotgun.</p>
   return (
-    <div className="troubleshootgun-steps">
-      {shownStep === 'products' ? (
-        <>
-          <div className="troubleshootgun-browser__label">Produits</div>
-          <div className="troubleshootgun-browser__list">
-            {troubleshootgunFolders.length ? (
-              troubleshootgunFolders.map((folder) => (
-                <button
-                  className={`troubleshootgun-browser__product${activeFolder?.id === folder.id ? ' is-active' : ''}`}
-                  type="button"
-                  key={folder.id}
-                  onClick={() => {
-                    setSelectedTroubleshootgunFolderId(folder.id)
-                    setSelectedTroubleshootgunTemplateId(null)
-                    setStep('templates')
-                  }}
-                >
-                  <span>{folder.name}</span>
-                  <small>{folder.templates.length}</small>
-                </button>
-              ))
-            ) : (
-              <div className="troubleshootgun-browser__empty">Configurez vos produits dans Paramètres › Troubleshotgun.</div>
-            )}
-          </div>
-        </>
-      ) : null}
-
-      {shownStep === 'templates' && activeFolder ? (
-        <>
-          <button type="button" className="troubleshootgun-steps__back" onClick={() => setStep('products')}>
-            ← Produits
+    <div className="tool-split">
+      <div className="tool-split__list">
+        {troubleshootgunFolders.map((folder) => (
+          <button
+            className={`tool-item${activeFolder.id === folder.id ? ' is-active' : ''}`}
+            type="button"
+            key={folder.id}
+            onClick={() => {
+              setSelectedTroubleshootgunFolderId(folder.id)
+              setSelectedTroubleshootgunTemplateId(null)
+            }}
+          >
+            <span className="tool-item__name">{folder.name}</span>
+            <span className="tool-item__count">{folder.templates.length}</span>
           </button>
-          <div className="troubleshootgun-browser__label">{activeFolder.name}</div>
-          <div className="troubleshootgun-browser__list">
-            {activeFolder.templates.length ? (
-              activeFolder.templates.map((template) => (
-                <button
-                  className={`troubleshootgun-browser__template${activeTemplate?.id === template.id ? ' is-active' : ''}`}
-                  type="button"
-                  key={template.id}
-                  onClick={() => {
-                    setSelectedTroubleshootgunTemplateId(template.id)
-                    setStep('preview')
-                  }}
-                >
-                  <strong>{template.name}</strong>
-                  <span>
-                    {template.description?.trim() ||
-                      template.content.split(/\r?\n/).find((line) => line.trim())?.trim() ||
-                      'Aucune description renseignée.'}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <div className="troubleshootgun-browser__empty">Aucun template pour ce produit.</div>
-            )}
-          </div>
-        </>
-      ) : null}
-
-      {shownStep === 'preview' && activeFolder && activeTemplate ? (
-        <>
-          <button type="button" className="troubleshootgun-steps__back" onClick={() => setStep('templates')}>
-            ← {activeFolder.name}
-          </button>
-          <div className="troubleshootgun-browser__preview-content">
-            <div className="troubleshootgun-browser__preview-head">
-              <div>
-                <h2>{activeTemplate.name}</h2>
-                <span>{activeFolder.name}</span>
-              </div>
-              <span className="troubleshootgun-browser__language">{activeTemplate.language.toUpperCase()}</span>
-            </div>
-            <div
-              className="troubleshootgun-browser__content"
-              dangerouslySetInnerHTML={{ __html: highlightText(activeTemplate.content || 'Aucun contenu renseigné.') }}
-            />
-            {taskLineCount ? (
-              <div className="troubleshootgun-browser__task-summary">
-                Task liée : {taskLineCount} section{taskLineCount > 1 ? 's' : ''}
-              </div>
-            ) : null}
-          </div>
-          <div className="troubleshootgun-steps__actions">
-            <button className="primary" type="button" onClick={() => openTemplatePreview(activeTemplate, activeFolder.id)}>
-              Importer
+        ))}
+      </div>
+      <div className="tool-split__detail template-list">
+        {activeFolder.templates.length ? (
+          activeFolder.templates.map((template) => (
+            <button
+              className={`template-row${selectedTroubleshootgunTemplateId === template.id ? ' is-active' : ''}`}
+              type="button"
+              key={template.id}
+              onClick={() => {
+                setSelectedTroubleshootgunFolderId(activeFolder.id)
+                setSelectedTroubleshootgunTemplateId(template.id)
+                openTemplatePreview(template, activeFolder.id)
+              }}
+            >
+              <strong>{template.name}</strong>
+              <span>
+                {template.description?.trim() || template.content.split(/\r?\n/).find((line) => line.trim())?.trim() || 'Modèle vide'}
+              </span>
             </button>
-          </div>
-        </>
-      ) : null}
+          ))
+        ) : (
+          <p className="tool-empty">Aucun modèle pour ce produit.</p>
+        )}
+      </div>
     </div>
   )
 }

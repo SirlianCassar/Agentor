@@ -1,39 +1,18 @@
 // The left panel always displays snippets and stays expanded.
 import { useMemo, type CSSProperties, type MouseEvent } from 'react'
-import { UiIcon } from '../../components/UiIcon'
-import type { Category, CustomerPortalCode, MailTemplate, MailTemplateCategory, Snippet, TaskTemplate, TaskTemplateKind, TroubleshootgunFolder } from '../../lib/types'
+import type { Category, Snippet } from '../../lib/types'
 
 export interface LibrarySidebarProps {
   snippets: Snippet[]
   snippetCategories: Category[]
   categoryColorById: Map<string, string>
-  templates: MailTemplate[]
-  mailTemplateCategories: MailTemplateCategory[]
-  troubleshootgunFolders: TroubleshootgunFolder[]
-  taskTemplates: TaskTemplate[]
-  taskKind: (task: TaskTemplate) => TaskTemplateKind
-  procedures: CustomerPortalCode[]
-  // Product of the tab's case: its name in the mails and its CRM name.
-  productNames: string[]
-  productLabel: string | null
   onSnippet: (snippet: Snippet) => void
-  onTemplate: (template: MailTemplate, folderId?: string) => void
-  onTask: (task: TaskTemplate) => void
-  onProcedure: (procedureId: string) => void
   showSnippetTooltip: (snippet: Snippet, event: MouseEvent<HTMLElement>) => void
   hideSnippetTooltip: () => void
-  // Narrow window with the panel open: the panel takes the column's place.
-  underPanel?: boolean
-  // Title of what the panel holds while the library is shown over it.
-  hiddenPanelTitle?: string | null
-  onShowPanel?: () => void
-  // Opens the quick editor of an item (not for procedures).
-  onEdit?: (entry: import('../../lib/unifiedSearch').SearchEntry) => void
 }
 
 export function LibrarySidebar({ snippets, snippetCategories, categoryColorById,
-  onSnippet, showSnippetTooltip, hideSnippetTooltip, underPanel = false,
-  hiddenPanelTitle, onShowPanel }: LibrarySidebarProps) {
+  onSnippet, showSnippetTooltip, hideSnippetTooltip }: LibrarySidebarProps) {
   const groups = useMemo(() => {
     const categories = snippetCategories.map((category) => ({
       ...category, items: snippets.filter((snippet) => snippet.categoryId === category.id),
@@ -42,14 +21,13 @@ export function LibrarySidebar({ snippets, snippetCategories, categoryColorById,
     return [...categories, { id: '', name: 'Sans catégorie', items: other }].filter((group) => group.items.length)
   }, [snippets, snippetCategories])
   return (
-    <aside className={`sidebar library${underPanel ? ' library--under-panel' : ''}`} aria-label="Snippets">
+    <aside className="sidebar library" aria-label="Snippets">
       <div className="library__top">
         <span className="library__heading">Snippets</span>
       </div>
-        {hiddenPanelTitle && onShowPanel ? <button type="button" className="library__panel-back" onClick={onShowPanel}><UiIcon name="caretRight" /><span>{hiddenPanelTitle}</span></button> : null}
         <div className="library__list">
-          {groups.map((group) => <section key={group.id}>
-            <p className="library__category">{group.name}</p>
+          {groups.map((group) => <section key={group.id} className="library__group">
+            <p className="library__category" style={categoryColorById.get(group.id) ? ({ '--item-color': categoryColorById.get(group.id) } as CSSProperties) : undefined}><span>{group.name}</span></p>
             {group.items.map((snippet) => {
               const color = categoryColorById.get(snippet.categoryId)
               return <button key={snippet.id} type="button" className={`library-item library-item--snippet${color ? ' library-item--tinted' : ''}`}

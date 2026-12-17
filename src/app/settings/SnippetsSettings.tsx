@@ -165,7 +165,6 @@ export function SnippetsSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <div className="token-buttons">
               <button
@@ -214,7 +213,7 @@ export function SnippetsSettings({
         <div className="list-card__body">
           {isSnippetSelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez un snippet ou créez-en un avec Nouveau.
+              Choisis un snippet, ou crée-en un.
             </div>
           ) : (
             <div className="form">

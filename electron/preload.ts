@@ -24,16 +24,11 @@ const api = {
   },
   readClipboardText: () => clipboard.readText(),
   openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
-  openProcedure: () => ipcRenderer.invoke('procedure:open'),
   onDataChanged: (callback: (data: unknown) => void) => subscribe('storage:changed', callback),
-  detachDashboard: (kind: string) => ipcRenderer.invoke('dashboard:detach', kind),
-  attachDashboard: (kind: string) => ipcRenderer.invoke('dashboard:attach', kind),
+  detachDashboard: (kind: string, screenX?: number, screenY?: number) =>
+    ipcRenderer.invoke('dashboard:detach', kind, screenX, screenY),
   listDetachedDashboards: () => ipcRenderer.invoke('dashboard:list-detached'),
   onDetachedDashboards: (callback: (kinds: unknown) => void) => subscribe('dashboard:detached', callback),
-  onAttachRequest: (callback: (kind: unknown) => void) => subscribe('dashboard:attach-request', callback),
-  // A popup (Troubleshotgun, call) asks the main window to act on the drafts.
-  sendToMain: (action: unknown) => ipcRenderer.invoke('main:action', action),
-  onMainAction: (callback: (action: unknown) => void) => subscribe('main:action', callback),
   getUpdateStatus: () => ipcRenderer.invoke('updates:get-status'),
   checkForUpdatesNow: () => ipcRenderer.invoke('updates:check-now'),
   installDownloadedUpdate: () => ipcRenderer.invoke('updates:install-downloaded'),

@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
 import type { AppData, AppSettings, MailTemplateCategory } from '../../lib/types'
+import { countLabel } from './countLabel'
 
 export interface TemplateCategoriesSettingsProps {
   data: AppData
@@ -27,7 +28,6 @@ export function TemplateCategoriesSettings({
     <div className="modal__grid">
       <div className="list-card">
         <div className="list-card__header list-card__header--wrap">
-          <div className="list-card__title">Liste</div>
         </div>
         <div className="list-card__body">
           <SortableList
@@ -53,10 +53,7 @@ export function TemplateCategoriesSettings({
                 <div className="list-item__content">
                   <div className="list-item__title">{category.name}</div>
                   <div className="list-item__meta">
-                    {data.templates.filter(
-                      (template) => template.categoryId === category.id,
-                    ).length}{' '}
-                    template(s)
+                    {countLabel(data.templates.filter((template) => template.categoryId === category.id).length, 'modèle')}
                   </div>
                 </div>
                 <div className="list-item__actions">
@@ -79,7 +76,6 @@ export function TemplateCategoriesSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small btn--with-icon"
@@ -115,7 +111,7 @@ export function TemplateCategoriesSettings({
             />
             {templateCategoryDraft.id ? (
               <div className="category-snippet-preview">
-                <div className="category-snippet-preview__title">Aperçu des templates</div>
+                <div className="category-snippet-preview__title">Modèles de cette catégorie</div>
                 {data.templates.filter(
                   (template) => template.categoryId === templateCategoryDraft.id,
                 ).length ? (

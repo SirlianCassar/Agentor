@@ -47,7 +47,7 @@ export function SparePartsSettings({
             <div className="list-card__title">Groupes SKU</div>
           </div>
           <button
-            className="btn btn--ghost btn--small btn--with-icon"
+            className="btn btn--small"
             type="button"
             onClick={() => {
               setProductDraft(getEmptyProductDraft())
@@ -90,8 +90,7 @@ export function SparePartsSettings({
                     <div className="list-item__title">{product.name}</div>
                     <div className="list-item__meta">
                       {product.spareParts.length} SKU
-                      {product.spareParts.length > 1 ? 's' : ''} • Guide{' '}
-                      {product.packingGuideAvailable ? 'disponible' : 'indisponible'}
+                      {product.packingGuideAvailable ? ', avec guide' : ''}
                     </div>
                   </div>
                 </div>
@@ -105,9 +104,6 @@ export function SparePartsSettings({
 
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title-group">
-            <div className="list-card__title">Détails</div>
-          </div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small"
@@ -132,7 +128,7 @@ export function SparePartsSettings({
         <div className="list-card__body">
           {isProductCatalogSelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez ou créez un groupe SKU.
+              Choisis un groupe, ou crée-en un.
             </div>
           ) : (
             <div className="spare-parts-editor">
@@ -147,7 +143,7 @@ export function SparePartsSettings({
                   }))
                 }
               />
-              <label className="portal-code-editor__check spare-parts-editor__product-guide">
+              <label className="check-label spare-parts-editor__product-guide">
                 <input
                   type="checkbox"
                   checked={Boolean(productDraft.packingGuideAvailable)}
@@ -200,7 +196,7 @@ export function SparePartsSettings({
                         />
                       </div>
                       <div className="spare-parts-editor__footer">
-                        <label className="portal-code-editor__check">
+                        <label className="check-label">
                           <input
                             type="checkbox"
                             checked={sparePart.guideAvailable}

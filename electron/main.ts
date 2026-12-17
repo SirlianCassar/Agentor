@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  screen,
   shell,
   Menu,
   safeStorage,
@@ -38,7 +39,6 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
 
 let win: BrowserWindow | null
-let procedureWin: BrowserWindow | null
 
 const DATA_FILE = () => path.join(app.getPath('userData'), 'agentor-data.json')
 const WINDOW_STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json')
@@ -51,10 +51,8 @@ type SavedWindowState = {
 
 type WindowState = {
   main?: SavedWindowState
-  procedure?: SavedWindowState
-  // Dashboards detached from the main window, by kind, and those open at quit.
+  // Size of each dashboard window, by dashboard.
   dashboards?: Record<string, SavedWindowState>
-  detached?: string[]
 }
 
 function copyFirstExistingFile(targetPath: string, sourcePaths: string[]) {
@@ -110,7 +108,7 @@ function writeWindowState(state: WindowState) {
 }
 
 let windowState: WindowState = {}
-function persistWindowState(key: 'main' | 'procedure', window: BrowserWindow | null) {
+function persistWindowState(key: 'main', window: BrowserWindow | null) {
   if (!window) return
   const bounds = window.isMaximized() ? window.getNormalBounds() : window.getBounds()
   windowState = {
@@ -425,12 +423,8 @@ function createWindow() {
   }
   win.on('close', () => {
     persistWindowState('main', win)
-    // Closing the main window ends the session: detached dashboards close
-    // too and are remembered for the next launch.
-    quitting = true
-    for (const dashboardWin of dashboardWindows.values()) {
-      if (!dashboardWin.isDestroyed()) dashboardWin.close()
-    }
+    // The dashboards read and save through the main window's session.
+    for (const dashboardWin of dashboardWindows.values()) dashboardWin.close()
   })
   win.on('closed', () => {
     win = null
@@ -446,92 +440,33 @@ function createWindow() {
   })
 }
 
-function openProcedureWindow() {
-  if (procedureWin && !procedureWin.isDestroyed()) {
-    procedureWin.focus()
-    return true
-  }
-
-  const saved = windowState.procedure
-  const bounds = saved?.bounds
-  procedureWin = new BrowserWindow({
-    ...(bounds
-      ? {
-          x: bounds.x,
-          y: bounds.y,
-          width: bounds.width,
-          height: bounds.height,
-        }
-      : { width: 980, height: 720 }),
-    minWidth: 860,
-    minHeight: 620,
-    title: 'Agentor Dashboard',
-    backgroundColor: '#1c1d1f',
-    icon: path.join(process.env.VITE_PUBLIC, 'agentor', 'icon.png'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.mjs'),
-    },
-  })
-  procedureWin.setMenuBarVisibility(false)
-  procedureWin.setAutoHideMenuBar(true)
-  if (saved?.isMaximized) {
-    procedureWin.maximize()
-  }
-
-  if (VITE_DEV_SERVER_URL) {
-    procedureWin.loadURL(`${VITE_DEV_SERVER_URL}#procedure`)
-  } else {
-    procedureWin.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash: 'procedure' })
-  }
-  procedureWin.webContents.on('did-finish-load', () => {
-    procedureWin?.webContents.send(AUTO_UPDATE_STATUS_CHANNEL, updateStatus)
-  })
-  procedureWin.on('close', () => persistWindowState('procedure', procedureWin))
-  procedureWin.on('closed', () => {
-    procedureWin = null
-  })
-
-  return true
-}
-
-// ── Dashboards detached from the main window ──────────────────────────────
-const DETACHABLE_DASHBOARDS = new Set(['reminders', 'news', 'calculator', 'portal', 'parts', 'decorations'])
-// Tools that open in their own popup window, like the dashboards.
-const POPUP_TOOLS = new Set(['troubleshootgun', 'call'])
-const DETACHABLE_WINDOWS = new Set([...DETACHABLE_DASHBOARDS, ...POPUP_TOOLS])
-const MAIN_ACTIONS = new Set(['template-import', 'task-insert', 'call-save'])
-const MAIN_ACTION_MAX_LENGTH = 200_000
+// ── Dashboards dragged out of the main window ─────────────────────────────
+const DASHBOARDS = new Set(['reminders', 'portal', 'calculator', 'parts', 'news', 'decorations'])
 const dashboardWindows = new Map<string, BrowserWindow>()
-let quitting = false
 
-function announceDetachedDashboards() {
-  const kinds = [...dashboardWindows.keys()]
-  broadcast('dashboard:detached', kinds)
-  if (!quitting) {
-    windowState = { ...windowState, detached: kinds }
-    writeWindowState(windowState)
-  }
-}
+const announceDashboardWindows = () => broadcast('dashboard:detached', [...dashboardWindows.keys()])
 
-function openDashboardWindow(kind: string) {
+// Opens a dashboard at the place it was dropped, or shows the window it has.
+function openDashboardWindow(kind: string, dropX?: number, dropY?: number) {
   const existing = dashboardWindows.get(kind)
-  if (existing && !existing.isDestroyed()) {
+  if (existing) {
     if (existing.isMinimized()) existing.restore()
     existing.focus()
     return true
   }
-  const saved = windowState.dashboards?.[kind]
-  const bounds = saved?.bounds
+  const { width, height } = windowState.dashboards?.[kind]?.bounds ?? { width: 560, height: 620 }
+  const place =
+    Number.isFinite(dropX) && Number.isFinite(dropY)
+      ? placeInDisplay(Math.round(dropX!) - 80, Math.round(dropY!) - 14, width, height)
+      : null
   const dashboardWin = new BrowserWindow({
-    ...(bounds
-      ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
-      : POPUP_TOOLS.has(kind)
-        ? { width: kind === 'call' ? 760 : 520, height: 620 }
-        : { width: 460, height: 560 }),
-    minWidth: 280,
-    minHeight: 200,
+    width,
+    height,
+    ...(place ?? {}),
+    minWidth: 360,
+    minHeight: 280,
     title: 'Agentor',
-    backgroundColor: '#1c1d1f',
+    backgroundColor: '#18181b',
     icon: path.join(process.env.VITE_PUBLIC, 'agentor', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
@@ -539,31 +474,30 @@ function openDashboardWindow(kind: string) {
   })
   dashboardWin.setMenuBarVisibility(false)
   dashboardWin.setAutoHideMenuBar(true)
-  if (saved?.isMaximized) dashboardWin.maximize()
   const hash = `dashboard=${kind}`
-  if (VITE_DEV_SERVER_URL) {
-    dashboardWin.loadURL(`${VITE_DEV_SERVER_URL}#${hash}`)
-  } else {
-    dashboardWin.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash })
-  }
-  dashboardWin.webContents.on('did-finish-load', () => {
-    dashboardWin.webContents.send(AUTO_UPDATE_STATUS_CHANNEL, updateStatus)
-  })
+  if (VITE_DEV_SERVER_URL) dashboardWin.loadURL(`${VITE_DEV_SERVER_URL}#${hash}`)
+  else dashboardWin.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash })
   dashboardWin.on('close', () => {
-    const state = {
-      bounds: dashboardWin.isMaximized() ? dashboardWin.getNormalBounds() : dashboardWin.getBounds(),
-      isMaximized: dashboardWin.isMaximized(),
-    }
+    const state = { bounds: dashboardWin.getNormalBounds(), isMaximized: false }
     windowState = { ...windowState, dashboards: { ...windowState.dashboards, [kind]: state } }
     writeWindowState(windowState)
   })
   dashboardWin.on('closed', () => {
     dashboardWindows.delete(kind)
-    announceDetachedDashboards()
+    announceDashboardWindows()
   })
   dashboardWindows.set(kind, dashboardWin)
-  announceDetachedDashboards()
+  announceDashboardWindows()
   return true
+}
+
+// Keeps the window inside the screen it was dropped on.
+function placeInDisplay(x: number, y: number, width: number, height: number) {
+  const area = screen.getDisplayNearestPoint({ x, y }).workArea
+  return {
+    x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
+  }
 }
 
 app.on('window-all-closed', () => {
@@ -710,17 +644,11 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   initCaseContext()
   createWindow()
-  // Dashboards that were detached when the app was last closed come back.
-  for (const kind of windowState.detached ?? []) {
-    // A call is never restarted on its own.
-    if (DETACHABLE_WINDOWS.has(kind) && kind !== 'call') openDashboardWindow(kind)
-  }
   configureAutoUpdater()
   await checkForUpdates('startup')
 })
 
 app.on('before-quit', () => {
-  quitting = true
   void localBridge?.close()
 })
 
@@ -774,7 +702,7 @@ ipcMain.handle('bridge:regenerate-token', async () => {
 
 ipcMain.handle('storage:load', () => readData())
 // Every window edits the same data: after a save, the other windows receive it
-// so a detached dashboard and the main window never overwrite each other.
+// so a dashboard window and the main window never overwrite each other.
 ipcMain.handle('storage:save', (event, data) => {
   writeData(data)
   caseContextStore?.setImports(readCaseImportSetting(data))
@@ -838,28 +766,12 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
   await shell.openExternal(url)
   return true
 })
-ipcMain.handle('procedure:open', () => openProcedureWindow())
-ipcMain.handle('dashboard:detach', (_event, kind: unknown) =>
-  typeof kind === 'string' && DETACHABLE_WINDOWS.has(kind) ? openDashboardWindow(kind) : false,
+ipcMain.handle('dashboard:detach', (_event, kind: unknown, x: unknown, y: unknown) =>
+  typeof kind === 'string' && DASHBOARDS.has(kind)
+    ? openDashboardWindow(kind, typeof x === 'number' ? x : undefined, typeof y === 'number' ? y : undefined)
+    : false,
 )
-// Only the main window holds the drafts: a popup's action is passed to it.
-ipcMain.handle('main:action', (event, action: unknown) => {
-  if (!win || win.isDestroyed() || event.sender.id === win.webContents.id) return false
-  if (!action || typeof action !== 'object' || !MAIN_ACTIONS.has(String((action as { type?: unknown }).type))) return false
-  if (JSON.stringify(action).length > MAIN_ACTION_MAX_LENGTH) return false
-  win.webContents.send('main:action', action)
-  return true
-})
 ipcMain.handle('dashboard:list-detached', () => [...dashboardWindows.keys()])
-ipcMain.handle('dashboard:attach', (_event, kind: unknown) => {
-  if (typeof kind !== 'string') return false
-  const target = dashboardWindows.get(kind)
-  if (!target || target.isDestroyed()) return false
-  target.close()
-  win?.webContents.send('dashboard:attach-request', kind)
-  win?.focus()
-  return true
-})
 ipcMain.handle('updates:get-status', () => updateStatus)
 ipcMain.handle('updates:check-now', async () => {
   configureAutoUpdater()

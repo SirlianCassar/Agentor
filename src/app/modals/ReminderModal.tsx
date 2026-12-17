@@ -1,6 +1,5 @@
 // New RQT reminder.
 import type { Dispatch, SetStateAction } from 'react'
-import { CloseIcon } from '../../components/AppIcons'
 import { reminderDurationOptions } from '../appShared'
 
 export interface ReminderModalProps {
@@ -26,21 +25,50 @@ export function ReminderModal({
   setReminderModalOpen,
   setReminderRqtDraft,
 }: ReminderModalProps) {
+  const close = () => {
+    setReminderModalOpen(false)
+    setEditingReminderId(null)
+  }
   return (
-    <div className="modal-backdrop" onMouseDown={() => {
-      setReminderModalOpen(false)
-      setEditingReminderId(null)
-    }}>
-      <div className="modal reminder-modal" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modal__header"><div className="brand__title">{editingReminderId ? 'Modifier le rappel RQT' : 'Nouveau rappel RQT'}</div><button title="Fermer" className="close-modal" type="button" onClick={() => { setReminderModalOpen(false); setEditingReminderId(null) }}><CloseIcon /></button></div>
-        <div className="reminder-modal__body">
-          <label className="workflow-step-label" htmlFor="reminder-rqt">Numéro de RQT</label>
-          <input id="reminder-rqt" className="input" autoFocus value={reminderRqtDraft} onChange={(event) => setReminderRqtDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') addRqtReminder() }} placeholder="Ex. 123456" />
-          <div className="workflow-step-label">{editingReminderId ? 'Nouveau temps restant' : 'Durée'}</div>
-          <div className="reminder-duration-options">{reminderDurationOptions.map((hours) => <button type="button" className={`btn ${reminderDurationDraft === hours ? 'btn--primary' : 'btn--ghost'}`} key={hours} onClick={() => setReminderDurationDraft(hours)}>{hours === 0.25 ? '15 min' : `${hours} h`}</button>)}</div>
-          <button className="btn btn--primary" type="button" onClick={addRqtReminder}>{editingReminderId ? (editingReminderExpired ? 'Relancer le chrono' : 'Modifier le délai') : 'Créer le rappel'}</button>
+    <div className="dialog-backdrop" onMouseDown={close}>
+      <form
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reminder-title"
+        onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          close()
+        }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          addRqtReminder()
+        }}
+      >
+        <h2 id="reminder-title">{editingReminderId ? 'Modifier le rappel' : 'Nouveau rappel'}</h2>
+        <label className="dialog__field">
+          <span>Numéro de RQT</span>
+          <input className="tool-input" autoFocus value={reminderRqtDraft} onChange={(event) => setReminderRqtDraft(event.target.value)} placeholder="123456" />
+        </label>
+        <div className="dialog__field">
+          <span>Dans</span>
+          <div className="tool-switch" role="group" aria-label="Délai">
+            {reminderDurationOptions.map((hours) => (
+              <button type="button" key={hours} aria-pressed={reminderDurationDraft === hours} onClick={() => setReminderDurationDraft(hours)}>
+                {hours === 0.25 ? '15 min' : `${hours} h`}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+        <div className="dialog__actions">
+          <button className="tool-btn" type="button" onClick={close}>Annuler</button>
+          <button className="tool-btn tool-btn--main" type="submit">
+            {editingReminderId ? (editingReminderExpired ? 'Relancer' : 'Modifier') : 'Créer'}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

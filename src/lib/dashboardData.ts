@@ -14,6 +14,7 @@ import type {
   ProductEditionPlatform,
   SparePart,
 } from './types'
+import { isNoteKind } from './notes'
 import { createId, normalizeDashboardNewsColorTags } from './utils'
 
 export type LegacyCustomerPortalCode = Partial<
@@ -388,6 +389,7 @@ export const normalizeDashboardNewsItem = (raw: unknown, index: number): Dashboa
     typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `dashboard-news-${index + 1}`
   return {
     id,
+    kind: isNoteKind(item.kind) ? item.kind : 'note',
     date: typeof item.date === 'string' ? item.date.trim() : '',
     title: typeof item.title === 'string' ? item.title : '',
     content: typeof item.content === 'string' ? normalizeDashboardNewsColorTags(item.content) : '',

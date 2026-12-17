@@ -161,9 +161,6 @@ export function TaskTemplatesSettings({
                   <div className="list-item__content">
                     <div className="list-item__title">
                       {task.name || 'Template sans titre'}
-                      {normalizeTaskTemplateKind(task) === 's-task' ? (
-                        <span className="task-kind-badge">S-Task</span>
-                      ) : null}
                     </div>
                     <div className="list-item__meta">
                       {getTaskTemplatePreviewText(task)}
@@ -220,7 +217,6 @@ export function TaskTemplatesSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <div className="token-buttons">
               <button
@@ -269,7 +265,7 @@ export function TaskTemplatesSettings({
         <div className="list-card__body">
           {isTaskSelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez un template S-Task / F-Task ou créez-en un avec Nouveau.
+              Choisis un modèle de tâche, ou crée-en un.
             </div>
           ) : (
             <div className="form">
@@ -322,12 +318,6 @@ export function TaskTemplatesSettings({
                   tag,
                 ),
               )}
-              <div className="workflow-step-label">Type de template</div>
-              <div className="settings-note">
-                {taskTemplateKind === 's-task'
-                  ? 'S-Task — squelette en 4 sections'
-                  : 'F-Task — contenu libre'}
-              </div>
               <div className="workflow-step-label">Catégorie</div>
               <div className="form__row two">
                 <select

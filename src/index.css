@@ -14,22 +14,23 @@
 :root {
   /* Studio rework (2026-06-11): base sombre teintée violet, relief par
      ombres de cartes, radius léger. Réf : design/ui-directions.html?dir=studio */
-  --bg: #121212;
-  --bg-secondary: #181818;
-  --panel: #202020;
-  --panel-strong: #1b1b1b;
-  --panel-hover: #292929;
-  --border: rgba(236, 234, 242, 0.1);
-  --border-hover: rgba(236, 234, 242, 0.2);
-  --border-active: rgba(145, 0, 255, 0.78);
+  --bg: #111113;
+  --bg-secondary: #151517;
+  --panel: #1d1d20;
+  --panel-strong: #18181b;
+  --panel-hover: #26262a;
+  --border: rgba(255, 255, 255, 0.075);
+  --border-hover: rgba(255, 255, 255, 0.16);
+  --border-active: rgba(168, 96, 255, 0.55);
   --text: #eceaf2;
   --text-secondary: #c2bfcf;
   --muted: #908ca3;
   --muted-light: #847f98;
-  --accent: #8f00ff;
-  --accent-light: #b23cff;
+  --accent: #7a2be0;
+  --accent-hover: #8a3df0;
+  --accent-light: #b07cff;
   --accent-dark: #6500b8;
-  --accent-glow: rgba(143, 0, 255, 0.28);
+  --accent-glow: rgba(150, 70, 255, 0.14);
   --danger: #e77f7c;
   --danger-light: #f0acab;
   --success: #63cd9f;
@@ -40,8 +41,8 @@
   --addition: #efd78b;
   --primary: var(--accent);
   --surface: var(--surface-soft-hover);
-  --field-bg: #262626;
-  --field-bg-focus: #303030;
+  --field-bg: #1c1c1f;
+  --field-bg-focus: #202024;
   --field-bg-disabled: #181818;
 
   /* Depth: cards get a soft contact shadow, floating layers pop stronger */
@@ -49,23 +50,23 @@
   --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 6px 20px rgba(0, 0, 0, 0.35);
   --shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-card: none;
   /* Floating layers (menus, tooltips, popovers) */
   --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
   /* Disabled (flat look) — kept as a transparent shadow so multi-shadow
      declarations like "var(--shadow-sm), var(--edge-highlight)" stay valid */
   --edge-highlight: 0 0 0 0 rgba(0, 0, 0, 0);
-  --focus-ring: 0 0 0 3px rgba(143, 0, 255, 0.34);
-  --gradient-primary: #8f00ff;
-  --gradient-bg: #121212;
+  --focus-ring: 0 0 0 2px rgba(168, 96, 255, 0.35);
+  --gradient-primary: #7a2be0;
+  --gradient-bg: #111113;
 
   /* Géométrie Studio (choix user 2026-06-11) : radius léger, à peine
      perceptible — toute l'app se re-règle depuis ce bloc */
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-full: 0;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
 
   --surface-soft: rgba(236, 234, 242, 0.03);
   --surface-soft-hover: rgba(236, 234, 242, 0.06);

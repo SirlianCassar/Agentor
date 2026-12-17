@@ -8,6 +8,7 @@ import {
   type ClipboardEvent,
   type MouseEvent,
   type RefObject,
+  type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { type TextEditorHandle } from './components/TextEditor'
@@ -43,16 +44,7 @@ import { resolveCaseImport, withoutUnimported } from './context/caseContext'
 import {
   resolveCaseTags,
 } from './context/caseTags'
-import {
-  closeWindow,
-  DASHBOARD_WINDOW_KINDS,
-  emptyLayout,
-  openWindow,
-  fitLayout,
-  toggleWindow,
-  type DashboardWindowKind,
-  type WindowLayout,
-} from './windows/windowLayout'
+import type { DashboardWindowKind } from './windows/windowLayout'
 import { defaultData } from './lib/defaults'
 import {
   exportJson,
@@ -67,10 +59,8 @@ import {
 } from './lib/storage'
 import {
   settingsNavigation,
-  settingsRelatedTabs,
   settingsTabIndex,
   type SettingsCountKey,
-  tokenReferenceItems,
   type SettingsTab,
 } from './lib/settingsNavigation'
 import {
@@ -108,7 +98,6 @@ import {
   countTokens,
   createId,
   escapeHtml,
-  highlightText,
   highlightTextPreview,
   normalizeTokenSpacing,
   padEmptySelectors,
@@ -156,9 +145,6 @@ import {
   type DashboardCalculatorPriceField,
 } from './lib/calculator'
 import { trimDoubleClickSelection } from './lib/dom'
-import {
-  ButtonIcon,
-} from './components/AppIcons'
 import {
   buildCompactTaskPreviewText,
   buildStructuredTaskDraft,
@@ -246,29 +232,19 @@ import {
 } from './lib/caseTabs'
 import { CaseBar } from './app/zones/CaseBar'
 import { LibrarySidebar } from './app/zones/LibrarySidebar'
-import { LibraryItemEditor, type LibraryEditTarget } from './app/zones/LibraryItemEditor'
 import { ContentsScreen } from './app/contents/ContentsScreen'
 import type { ContentType } from './lib/contents'
 import { buildSearchEntries, matchesProduct, productSearchTerms, type SearchEntry } from './lib/unifiedSearch'
+import { noteTitle, withScheme } from './lib/notes'
 import { SectionSearch } from './components/SectionSearch'
 import { MailWorkspace } from './app/zones/MailWorkspace'
 import { TaskSidebar } from './app/zones/TaskSidebar'
-import { WindowLayer } from './app/zones/WindowLayer'
+import { ToolsDrawer, type ToolTab } from './app/zones/ToolsDrawer'
 import { CallModal } from './app/modals/CallModal'
 import { ReminderModal } from './app/modals/ReminderModal'
 import { ReminderWarning } from './app/modals/ReminderWarning'
 import { TroubleshootgunPanel } from './app/modals/TroubleshootgunPanel'
-import { ContextPanel, type ContextPanelEntry } from './app/zones/ContextPanel'
-import {
-  closePanelItem,
-  currentPanelItem,
-  PANEL_WIDE_MIN_WIDTH,
-  referenceItem,
-  referenceKind,
-  showPanelItem,
-  togglePanelReference,
-  type PanelItem,
-} from './lib/contextPanel'
+import { Popup } from './components/Popup'
 import { TemplatePreviewModal } from './app/modals/TemplatePreviewModal'
 import { UpdatesSettings } from './app/settings/UpdatesSettings'
 import { OverviewSettings } from './app/settings/OverviewSettings'
@@ -294,17 +270,17 @@ import { TroubleshootgunSettings } from './app/settings/TroubleshootgunSettings'
 import { MailTemplatesSettings } from './app/settings/MailTemplatesSettings'
 import { SnippetsSettings } from './app/settings/SnippetsSettings'
 import { SnippetCategoriesSettings } from './app/settings/SnippetCategoriesSettings'
-import { PortalCodeEditor } from './app/settings/PortalCodeEditor'
 import { RemindersBlock } from './app/dashboards/RemindersBlock'
-import { NewsBlock } from './app/dashboards/NewsBlock'
+import { NotesPanel } from './app/dashboards/NotesPanel'
 import { DecorationsPanel } from './app/dashboards/DecorationsPanel'
 import { CalculatorPanel } from './app/dashboards/CalculatorPanel'
 import { SparePartsPanel } from './app/dashboards/SparePartsPanel'
 import { PortalPanel } from './app/dashboards/PortalPanel'
 import './App.css'
 import './shell.css'
-import './dashboard-windows.css'
 import './settings.css'
+import './workspace.css'
+import './tools.css'
 
 import {
   readStoredCaseTabs,
@@ -313,12 +289,8 @@ import {
   PROCEDURE_CHANNEL,
   APP_VERSION_LABEL,
   DATA_HISTORY_LIMIT,
-  workspaceDashboardPageOptions,
   dashboardWindowOptions,
-  WINDOW_LAYOUT_STORAGE_KEY,
-  PORTAL_PROCEDURE_STORAGE_KEY,
   readStoredTemplateLanguage,
-  readStoredWindowLayout,
   categoryColorMap,
   exportFontOptions,
   EXPORT_FONT_SIZE_MIN,
@@ -326,7 +298,6 @@ import {
   normalizeReminderDuration,
   type DraftBoxTooltipState,
   type TemplatePreviewState,
-  type WorkspaceDashboardPage,
   type ReminderDuration,
 } from './app/appShared'
 
@@ -337,28 +308,15 @@ const contentSettingsTab: Record<ContentType, SettingsTab> = { template: 'templa
 function App() {
   const [data, setData] = useState<AppData>(defaultData)
   const callTemplate = data.settings.callTemplate
-  const isProcedureWindow =
-    typeof window !== 'undefined' && window.location.hash === '#procedure'
-  // A dashboard detached in its own system window (#dashboard=<kind>).
+  // A dashboard dragged out of the bar, in its own window (#dashboard=<kind>).
   const detachedKind = useMemo(() => {
-    if (typeof window === 'undefined') return null
-    const match = /^#dashboard=([a-z]+)$/.exec(window.location.hash)
-    return match && DASHBOARD_WINDOW_KINDS.includes(match[1] as DashboardWindowKind)
-      ? (match[1] as DashboardWindowKind)
-      : null
+    const kind = typeof window === 'undefined' ? undefined : /^#dashboard=([a-z]+)$/.exec(window.location.hash)?.[1]
+    return dashboardWindowOptions.find((option) => option.id === kind)?.id ?? null
   }, [])
   useEffect(() => {
-    if (detachedKind) document.title = `${dashboardWindowOptions.find((item) => item.id === detachedKind)?.title ?? 'Dashboard'} · Agentor`
+    if (detachedKind) document.title = dashboardWindowOptions.find((option) => option.id === detachedKind)?.title ?? 'Agentor'
   }, [detachedKind])
-  // Troubleshotgun or the call in its own popup window (#dashboard=<tool>).
-  const popupTool = useMemo((): 'troubleshootgun' | 'call' | null => {
-    if (typeof window === 'undefined') return null
-    const match = /^#dashboard=(troubleshootgun|call)$/.exec(window.location.hash)
-    return match ? (match[1] as 'troubleshootgun' | 'call') : null
-  }, [])
-  const isSecondaryWindow = isProcedureWindow || detachedKind !== null || popupTool !== null
-  const canDetach = typeof window !== 'undefined' && Boolean(window.agentor?.detachDashboard)
-  const [detachedKinds, setDetachedKinds] = useState<DashboardWindowKind[]>([])
+  const isSecondaryWindow = detachedKind !== null
   // Last data received from another window: it is shown, not saved back.
   const externalDataRef = useRef<AppData | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -371,7 +329,6 @@ function App() {
      mail go back into Dynamics with the bold, the lists and the links the template had. */
   const [crmPreviewSource, setCrmPreviewSource] = useState<{ blocks: TemplateBlock[]; familyKey?: string }>({ blocks: [] })
   const currentTemplatePreview = templatePreview
-  const [dashboardProductQuery, setDashboardProductQuery] = useState('')
   const [dashboardSparePartQuery, setDashboardSparePartQuery] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   // Contents screen of the new interface.
@@ -425,15 +382,10 @@ function App() {
   const [callHistoryCopiedId, setCallHistoryCopiedId] = useState<string | null>(null)
   const [callEntryId, setCallEntryId] = useState<string | null>(null)
   const [callOpenedAt, setCallOpenedAt] = useState<string | null>(null)
-  const [activeDashboardCatalogProductId, setActiveDashboardCatalogProductId] = useState<
-    string | null
-  >(null)
   const [activeDashboardSpareProductId, setActiveDashboardSpareProductId] = useState<
     string | null
   >(null)
   const [activeDashboardPortalProcedureId, setActiveDashboardPortalProcedureId] =
-    useState<string | null>(null)
-  const [activeDashboardCatalogEditionId, setActiveDashboardCatalogEditionId] =
     useState<string | null>(null)
   const [dashboardProcedureVariant, setDashboardProcedureVariant] = useState<'complete' | 'light'>(
     'complete',
@@ -486,22 +438,16 @@ function App() {
   const [dashboardCalculatorItems, setDashboardCalculatorItems] = useState<DashboardCalculatorItem[]>(
     () => [createDashboardCalculatorItem()],
   )
-  const [windowLayout, setWindowLayout] = useState<WindowLayout>(() =>
-    isSecondaryWindow ? emptyLayout() : readStoredWindowLayout(),
-  )
   const [predefinedTagDraft, setPredefinedTagDraft] = useState('')
   const [tagSuggestionState, setTagSuggestionState] = useState<TagSuggestionState | null>(null)
   const [mailInsertMode, setMailInsertMode] = useState<InsertMode>('line')
   const [selectedPortalProcedureId, setSelectedPortalProcedureId] = useState<string | null>(null)
-  const [portalProcedureEditorOpen, setPortalProcedureEditorOpen] = useState(false)
   const [portalProcedureVersionMode, setPortalProcedureVersionMode] = useState<'main' | 'variant'>(
     'main',
   )
   const [portalVisibleLineModules, setPortalVisibleLineModules] = useState<
     Record<string, Partial<Record<PortalCodeOptionalModule, boolean>>>
   >({})
-  const [workspaceDashboardPage, setWorkspaceDashboardPage] =
-    useState<WorkspaceDashboardPage>('tools')
   const isCategorySelectionEmpty = selectedCategoryId === null
   const isSnippetSelectionEmpty = selectedSnippetId === null
   const isTemplateSelectionEmpty = selectedTemplateId === null
@@ -593,33 +539,17 @@ function App() {
     const createdAt = callOpenedAt ?? new Date().toISOString()
     const entry = { id, content, createdAt }
 
-    if (popupTool === 'call') {
-      // The call window never saves the data itself: the main window does,
-      // so the drafts it holds are never replaced by an older copy.
-      void window.agentor?.sendToMain?.({ type: 'call-save', entry })
-    } else {
-      setData((prev) => ({
-        ...prev,
-        callHistory: [entry, ...prev.callHistory.filter((item) => item.id !== id)].slice(
-          0,
-          CALL_HISTORY_LIMIT,
-        ),
-      }))
-    }
+    setData((prev) => ({
+      ...prev,
+      callHistory: [entry, ...prev.callHistory.filter((item) => item.id !== id)].slice(0, CALL_HISTORY_LIMIT),
+    }))
 
     if (!callEntryId) {
       setCallEntryId(id)
     }
 
     return content
-  }, [callDraft, callEntryId, callOpenedAt, callTemplate, popupTool])
-
-  const handleSelectWorkspaceDashboardPage = useCallback(
-    (page: WorkspaceDashboardPage) => {
-      setWorkspaceDashboardPage(page)
-    },
-    [],
-  )
+  }, [callDraft, callEntryId, callOpenedAt, callTemplate])
 
   const triggerPulse = useCallback((setPulse: (value: boolean) => void) => {
     setPulse(false)
@@ -898,12 +828,12 @@ function App() {
   }, [isSecondaryWindow])
 
   useEffect(() => {
-    // A popup (Troubleshotgun, call) only reads the data: the main window saves.
-    if (!loaded || popupTool) return
+    if (!loaded) return
     if (data === externalDataRef.current) return
-    const handle = window.setTimeout(() => saveData(data), 600)
+    // A dashboard window saves at once: it may be closed right after.
+    const handle = window.setTimeout(() => saveData(data), isSecondaryWindow ? 0 : 600)
     return () => window.clearTimeout(handle)
-  }, [data, loaded, popupTool])
+  }, [data, isSecondaryWindow, loaded])
 
   useEffect(
     () =>
@@ -912,10 +842,16 @@ function App() {
           normalizeTaskSectionsInData(normalizeDashboardData(incoming)),
           defaultData,
         )
-        externalDataRef.current = next
-        setData(next)
+        if (isSecondaryWindow) {
+          externalDataRef.current = next
+          setData(next)
+          return
+        }
+        // The other windows only change settings (notes, reminders…). The drafts
+        // stay those typed here, which may not be saved yet.
+        setData((prev) => ({ ...prev, settings: next.settings }))
       }),
-    [],
+    [isSecondaryWindow],
   )
 
   useEffect(() => {
@@ -1000,23 +936,11 @@ function App() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (callModalOpen) {
-        persistCallDraft()
-      }
-      if (callCopyTimeoutRef.current !== null) {
-        window.clearTimeout(callCopyTimeoutRef.current)
-        callCopyTimeoutRef.current = null
-      }
-      setCallModalOpen(false)
-      setCallCopied(false)
-      setCallHistoryCopiedId(null)
-      setCallEntryId(null)
-      setCallOpenedAt(null)
       setEditOpen(false)
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [callModalOpen, persistCallDraft])
+  }, [])
 
   useEffect(() => {
     if (!callModalOpen) return
@@ -1103,11 +1027,6 @@ function App() {
   const taskTags = useMemo(() => countTokens(data.taskDraft), [data.taskDraft])
   const mailInsertModeLabel = mailInsertMode === 'line' ? 'À la ligne' : 'Au curseur'
   const zoomValue = Number.isFinite(data.settings.zoom) ? data.settings.zoom : 1
-  const appZoom = zoomValue > 0 ? zoomValue : 1
-  const getWindowViewport = useCallback(
-    () => ({ width: window.innerWidth / appZoom, height: window.innerHeight / appZoom }),
-    [appZoom],
-  )
   const caseContextState = useCaseContext()
   const crmTemplates = useCrmTemplates()
   const bridgeJobs = useBridgeJobs()
@@ -1136,27 +1055,29 @@ function App() {
   // What the user keeps from Agentor Bridge (Paramètres › Données importées).
   const caseImport = useMemo(() => resolveCaseImport(data.settings.caseImport), [data.settings.caseImport])
   // Main window: a case bar and one tab per case (see lib/caseTabs.ts). The
-  // detached and procedure windows show a single dashboard page.
-  const mainWindow = !detachedKind && !isProcedureWindow && !popupTool
-  // Dashboards, Troubleshotgun and the call each open in their own window.
-  const separateWindows = mainWindow && canDetach && data.settings.separateWindows !== false
+  // other windows show a single dashboard.
+  const mainWindow = !isSecondaryWindow
   const [caseTabs, setCaseTabs] = useState<CaseTabsState>(readStoredCaseTabs)
-  // Contextual panel (new interface): what it shows, newest last.
-  const [panelStack, setPanelStack] = useState<PanelItem[]>([])
-  // On a narrow window the panel takes the library's place; Ctrl+K puts the
-  // library back without closing what the panel holds.
-  const [panelHidden, setPanelHidden] = useState(false)
-  // Library item open in the panel's quick editor.
-  const [editTarget, setEditTarget] = useState<LibraryEditTarget | null>(null)
-  const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1920 : window.innerWidth))
-  const referencesInPanel = mainWindow && data.settings.referencesInPanel !== false
-  const panelItem = mainWindow && !panelHidden && currentPanelItem(panelStack) !== 'ref:case' ? currentPanelItem(panelStack) : null
-  // Read at each render: the resize listener only makes sure there is one.
-  const panelNarrow = (typeof window === 'undefined' ? viewportWidth : window.innerWidth) < PANEL_WIDE_MIN_WIDTH
-  const showInPanel = useCallback((item: PanelItem) => {
-    setPanelHidden(false)
-    setPanelStack((prev) => showPanelItem(prev, item))
-  }, [])
+  // Dashboard shown under the mail; null when the bar is lowered.
+  const [drawerTool, setDrawerTool] = useState<DashboardWindowKind | null>(null)
+  // Dashboard shown again when the bar is raised.
+  const [lastTool, setLastTool] = useState<DashboardWindowKind>('reminders')
+  // Dashboards open in their own window.
+  const [detachedKinds, setDetachedKinds] = useState<DashboardWindowKind[]>([])
+  const canDetach = Boolean(window.agentor?.detachDashboard)
+  useEffect(() => {
+    if (!mainWindow) return
+    const update = (kinds: unknown) =>
+      setDetachedKinds(dashboardWindowOptions.map((option) => option.id).filter((id) => Array.isArray(kinds) && kinds.includes(id)))
+    void window.agentor?.listDetachedDashboards?.().then(update)
+    return window.agentor?.onDetachedDashboards?.(update)
+  }, [mainWindow])
+  // A dashboard is shown in one place at a time.
+  useEffect(() => {
+    if (drawerTool && detachedKinds.includes(drawerTool)) setDrawerTool(null)
+  }, [detachedKinds, drawerTool])
+  // Popup over the others: the call, or the templates (Troubleshotgun, preview).
+  const [frontPopup, setFrontPopup] = useState<'call' | 'template'>('call')
   const activeTab = activeCaseTab(caseTabs)
   // The case the drafts are filled with: in the new interface, the active tab's case.
   const tabCase = mainWindow ? caseForTab(activeTab, activeCase) : activeCase
@@ -1180,124 +1101,10 @@ function App() {
     },
     [workingCase, caseAutoFill, caseTags, dashboardCalculatorItems],
   )
-  const previewOpen = templatePreview !== null
-  useEffect(() => {
-    if (!previewOpen) setPanelStack((prev) => closePanelItem(prev, 'preview'))
-  }, [previewOpen])
-  useEffect(() => {
-    if (!troubleshootgunOpen) setPanelStack((prev) => closePanelItem(prev, 'troubleshootgun'))
-  }, [troubleshootgunOpen])
-  useEffect(() => {
-    if (!callModalOpen) setPanelStack((prev) => closePanelItem(prev, 'call'))
-  }, [callModalOpen])
-  useEffect(() => {
-    if (!editTarget) setPanelStack((prev) => closePanelItem(prev, 'edit'))
-  }, [editTarget])
-  useEffect(() => {
-    const track = () => setViewportWidth(window.innerWidth)
-    window.addEventListener('resize', track)
-    return () => window.removeEventListener('resize', track)
-  }, [])
-  // Ctrl+K on a narrow window: the library comes back over the panel, which
-  // keeps its content for the next result opened.
-  useEffect(() => {
-    if (!panelItem || !panelNarrow) return
-    const handleKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') setPanelHidden(true)
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [panelItem, panelNarrow])
-  const isDashboardShown = (kind: WorkspaceDashboardPage) =>
-    isProcedureWindow
-      ? workspaceDashboardPage === kind
-      : detachedKind
-        ? detachedKind === kind
-        : windowLayout.windows.some((item) => item.kind === kind && !item.minimized) ||
-          panelItem === `ref:${kind}`
+  const isDashboardShown = (kind: DashboardWindowKind) => (detachedKind ?? drawerTool) === kind
   const portalDashboardShown = isDashboardShown('portal')
   const partsDashboardShown = isDashboardShown('parts')
-  const catalogDashboardShown = isDashboardShown('catalog')
 
-  useEffect(() => {
-    if (isSecondaryWindow) return
-    try {
-      window.localStorage.setItem(WINDOW_LAYOUT_STORAGE_KEY, JSON.stringify(windowLayout))
-    } catch {
-      // Layout is a convenience: losing it only reopens windows at their defaults.
-    }
-  }, [isSecondaryWindow, windowLayout])
-
-  useEffect(() => {
-    if (isSecondaryWindow) return
-    const fit = () => setWindowLayout((prev) => fitLayout(prev, getWindowViewport()))
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [getWindowViewport, isSecondaryWindow])
-
-  // Detached dashboards: the main window tracks them and takes one back when
-  // it is re-attached from its own window.
-  useEffect(() => {
-    const api = window.agentor
-    if (isSecondaryWindow || !api?.listDetachedDashboards) return
-    const accept = (value: unknown) =>
-      setDetachedKinds(
-        Array.isArray(value)
-          ? (value.filter((kind) => DASHBOARD_WINDOW_KINDS.includes(kind)) as DashboardWindowKind[])
-          : [],
-      )
-    void api.listDetachedDashboards().then(accept)
-    const offList = api.onDetachedDashboards?.(accept)
-    const offAttach = api.onAttachRequest?.((kind) => {
-      if (!DASHBOARD_WINDOW_KINDS.includes(kind as DashboardWindowKind)) return
-      setWindowLayout((prev) => openWindow(prev, kind as DashboardWindowKind, getWindowViewport()))
-    })
-    return () => {
-      offList?.()
-      offAttach?.()
-    }
-  }, [getWindowViewport, isSecondaryWindow])
-
-  const handleDetachDashboard = useCallback(
-    (kind: DashboardWindowKind) => {
-      setWindowLayout((prev) => closeWindow(prev, kind))
-      void window.agentor?.detachDashboard?.(kind)
-    },
-    [],
-  )
-
-  const handleToggleDashboardWindow = useCallback(
-    (kind: DashboardWindowKind) => {
-      if (detachedKinds.includes(kind) || (separateWindows && !windowLayout.windows.some((item) => item.kind === kind))) {
-        void window.agentor?.detachDashboard?.(kind)
-        return
-      }
-      // References open in the panel unless they already float in a window.
-      if (referencesInPanel && !windowLayout.windows.some((item) => item.kind === kind)) {
-        setPanelHidden(false)
-        setPanelStack((prev) => togglePanelReference(prev, kind))
-        return
-      }
-      setWindowLayout((prev) => toggleWindow(prev, kind, getWindowViewport()))
-    },
-    [detachedKinds, getWindowViewport, referencesInPanel, separateWindows, windowLayout.windows],
-  )
-  // Brings a dashboard into view without closing it when it is already open.
-  const showDashboardWindow = useCallback(
-    (kind: DashboardWindowKind) => {
-      if (detachedKinds.includes(kind) || (separateWindows && !windowLayout.windows.some((item) => item.kind === kind))) {
-        void window.agentor?.detachDashboard?.(kind)
-        return
-      }
-      if (referencesInPanel && !windowLayout.windows.some((item) => item.kind === kind)) {
-        showInPanel(referenceItem(kind))
-        return
-      }
-      setWindowLayout((prev) => openWindow(prev, kind, getWindowViewport()))
-    },
-    [detachedKinds, getWindowViewport, referencesInPanel, separateWindows, showInPanel, windowLayout.windows],
-  )
   const textScale = Number.isFinite(data.settings.textScale) ? data.settings.textScale : 1
   const editorLineHeight = Number.isFinite(data.settings.editorLineHeight)
     ? Math.min(2, Math.max(1.3, data.settings.editorLineHeight))
@@ -1385,9 +1192,9 @@ function App() {
     products: productCatalog.length,
     news: dashboardNews.length,
   }
-  const relatedSettingsTabs = (settingsRelatedTabs[editTab] ?? [])
-    .map((tabId) => settingsTabIndex.find((tab) => tab.id === tabId))
-    .filter((tab): tab is (typeof settingsTabIndex)[number] => Boolean(tab))
+  // « Catégories » alone does not say of what.
+  const settingsTabParent = settingsTabIndex.find((tab) => tab.id === activeSettingsTab.parent)
+  const settingsTabTitle = settingsTabParent ? `${settingsTabParent.label} : ${activeSettingsTab.label.toLowerCase()}` : activeSettingsTab.label
   const callHistory = useMemo(
     () => [...data.callHistory].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [data.callHistory],
@@ -2058,7 +1865,6 @@ function App() {
     ])
     setSelectedPortalProcedureId(id)
     setPortalProcedureVersionMode('main')
-    setPortalProcedureEditorOpen(true)
   }, [customerPortalCodes, updateCustomerPortalCodes])
   const handleRemovePortalProcedure = useCallback(
     (procedureId: string) => {
@@ -2067,7 +1873,6 @@ function App() {
       if (selectedPortalProcedureId === procedureId) {
         setSelectedPortalProcedureId(next[0]?.id ?? null)
         setPortalProcedureVersionMode('main')
-        setPortalProcedureEditorOpen(false)
       }
     },
     [customerPortalCodes, selectedPortalProcedureId, updateCustomerPortalCodes],
@@ -2193,13 +1998,6 @@ function App() {
     [dashboardVersionProducts, productCatalog],
   )
 
-  const dashboardVersionProductById = useMemo(() => {
-    const map = new Map<string, DashboardProduct>()
-    dashboardVersionProducts.forEach((product) => {
-      map.set(product.id, product)
-    })
-    return map
-  }, [dashboardVersionProducts])
 
   const productCatalogWithRelationsById = useMemo(() => {
     const map = new Map<string, ProductCatalogItem>()
@@ -2236,57 +2034,6 @@ function App() {
     },
     [productCatalogWithRelationsById],
   )
-
-  const dashboardCatalogProductResults = useMemo(() => {
-    const query = dashboardProductQuery.trim().toLowerCase()
-    const base = productsWithDashboardRelations
-    if (!query) return base
-
-    return base.filter((product) => {
-      const linkedVersionText = normalizeIdList([
-        ...(product.softwareIds ?? []),
-        ...(product.driverIds ?? []),
-        ...(product.firmwareIds ?? []),
-        ...(product.editions ?? []).flatMap((edition) => edition.firmwareIds ?? []),
-      ])
-        .map((id) => dashboardVersionProductById.get(id))
-        .filter((item): item is DashboardProduct => Boolean(item))
-        .flatMap((item) => [item.name, item.latestVersion, item.sheet])
-        .join(' ')
-      const compatibleProductText = (product.compatibleProductIds ?? [])
-        .map((id) => productCatalogWithRelationsById.get(id)?.name ?? '')
-        .join(' ')
-      const sparePartText = product.spareParts
-        .flatMap((sparePart) => [sparePart.name, sparePart.sku])
-        .join(' ')
-      const editionText = (product.editions ?? [])
-        .flatMap((edition) => [
-          edition.name,
-          productEditionPlatformLabels[edition.platform],
-          ...edition.compatibleProductIds.map(
-            (id) => productCatalogWithRelationsById.get(id)?.name ?? '',
-          ),
-        ])
-        .join(' ')
-
-      return [
-        product.name,
-        product.productType ?? '',
-        ...(product.tags ?? []),
-        editionText,
-        linkedVersionText,
-        compatibleProductText,
-        sparePartText,
-      ]
-        .map((value) => value.toLowerCase())
-        .some((value) => value.includes(query))
-    })
-  }, [
-    dashboardProductQuery,
-    dashboardVersionProductById,
-    productCatalogWithRelationsById,
-    productsWithDashboardRelations,
-  ])
 
   const filteredProductsWithSpareParts = useMemo(() => {
     const query = dashboardSparePartQuery.trim().toLowerCase()
@@ -2350,13 +2097,6 @@ function App() {
   )
   const dashboardNewsSorted = useMemo(() => [...dashboardNews], [dashboardNews])
 
-  const activeDashboardCatalogProduct = useMemo(
-    () =>
-      dashboardCatalogProductResults.find(
-        (product) => product.id === activeDashboardCatalogProductId,
-      ) ?? null,
-    [activeDashboardCatalogProductId, dashboardCatalogProductResults],
-  )
   const dashboardPortalProcedures = useMemo(() => customerPortalCodes, [customerPortalCodes])
   // Search bars of the mail and task zones (the library has its own).
   const sectionSearchEntries = useMemo(
@@ -2405,54 +2145,6 @@ function App() {
   )
 
   useEffect(() => {
-    if (!catalogDashboardShown) return
-    const visibleDashboardProducts = dashboardCatalogProductResults
-    if (!visibleDashboardProducts.length) {
-      if (activeDashboardCatalogProductId !== null) {
-        setActiveDashboardCatalogProductId(null)
-      }
-      return
-    }
-    const hasVisibleActive = visibleDashboardProducts.some(
-      (product) => product.id === activeDashboardCatalogProductId,
-    )
-    if (hasVisibleActive) return
-    setActiveDashboardCatalogProductId(visibleDashboardProducts[0].id)
-    setActiveDashboardCatalogEditionId(null)
-  }, [
-    activeDashboardCatalogProductId,
-    dashboardCatalogProductResults,
-    catalogDashboardShown,
-  ])
-
-  useEffect(() => {
-    if (!catalogDashboardShown) return
-    if (!activeDashboardCatalogProduct) {
-      if (activeDashboardCatalogEditionId !== null) {
-        setActiveDashboardCatalogEditionId(null)
-      }
-      return
-    }
-    const hasEdition = (activeDashboardCatalogProduct.editions ?? []).some(
-      (edition) => edition.id === activeDashboardCatalogEditionId,
-    )
-    if (!hasEdition && activeDashboardCatalogEditionId !== null) {
-      setActiveDashboardCatalogEditionId(null)
-    }
-    // Auto-select if only one edition exists
-    if (!hasEdition && (activeDashboardCatalogProduct.editions ?? []).length === 1) {
-      const onlyEdition = activeDashboardCatalogProduct.editions?.[0]
-      if (onlyEdition?.id) {
-        setActiveDashboardCatalogEditionId(onlyEdition.id)
-      }
-    }
-  }, [
-    activeDashboardCatalogEditionId,
-    activeDashboardCatalogProduct,
-    catalogDashboardShown,
-  ])
-
-  useEffect(() => {
     if (!portalDashboardShown) return
 
     if (!dashboardPortalProcedures.length) {
@@ -2468,34 +2160,6 @@ function App() {
     if (hasVisibleActive) return
     setActiveDashboardPortalProcedureId(dashboardPortalProcedures[0].id)
   }, [activeDashboardPortalProcedureId, dashboardPortalProcedures, portalDashboardShown])
-
-  // The Procédures window, when separate, opens on the procedure picked in
-  // the main window, and follows the next picks while it stays open.
-  useEffect(() => {
-    // After loading, and declared after the effect above so that its
-    // « first procedure » fallback does not win over the pick.
-    if (detachedKind !== 'portal' || !loaded) return
-    const pick = (raw: string | null, maxAge: number) => {
-      try {
-        const value = raw ? (JSON.parse(raw) as { id?: unknown; at?: unknown }) : null
-        if (value && typeof value.id === 'string' && typeof value.at === 'number' && Date.now() - value.at < maxAge) {
-          setActiveDashboardPortalProcedureId(value.id)
-        }
-      } catch {
-        // Unreadable value: keep the current procedure.
-      }
-    }
-    try {
-      pick(window.localStorage.getItem(PORTAL_PROCEDURE_STORAGE_KEY), 15_000)
-    } catch {
-      // No storage: nothing was picked.
-    }
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === PORTAL_PROCEDURE_STORAGE_KEY) pick(event.newValue, 60_000)
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [detachedKind, loaded])
 
   useEffect(() => {
     if (!partsDashboardShown) return
@@ -3245,7 +2909,7 @@ function App() {
       selectedTaskSections: taskSections.map((section) => Boolean(section.trim())),
       importTask: hasTaskContent,
     })
-    if (mainWindow) showInPanel('preview')
+    setFrontPopup('template')
   }
 
   /* A CRM template is asked for, never stored: the CRM merges it with the open
@@ -3302,7 +2966,7 @@ function App() {
       return
     }
     if (result.outcome.kind !== 'template.harvest') return
-    setToast(`${result.outcome.index.entries.length} modèles moissonnés.`)
+    setToast(`${result.outcome.index.entries.length} modèles récupérés.`)
   }
 
   /* Writes the previewed mail in the Dynamics mail form, tags filled. The send
@@ -3339,29 +3003,17 @@ function App() {
   }
 
   const openTroubleshootgun = () => {
-    if (separateWindows) {
-      void window.agentor?.detachDashboard?.('troubleshootgun')
-      return
-    }
-    if (mainWindow) {
-      // In the panel: start on the folder of the case's product when there is one.
-      if (!troubleshootgunOpen) {
-        const terms = productSearchTerms(workingProductNames)
-        const productFolder = troubleshootgunFolders.find((item) =>
-          matchesProduct({ kind: 'troubleshootgun', id: item.id, title: item.name, body: '', preview: '' }, terms),
-        )
-        setSelectedTroubleshootgunFolderId(productFolder?.id ?? null)
-        setSelectedTroubleshootgunTemplateId(null)
-        setTroubleshootgunOpen(true)
-      }
-      showInPanel('troubleshootgun')
-      return
-    }
-    const folder =
-      troubleshootgunFolders.find((item) => item.id === selectedTroubleshootgunFolderId) ??
-      troubleshootgunFolders[0]
-    setSelectedTroubleshootgunFolderId(folder?.id ?? null)
-    setSelectedTroubleshootgunTemplateId(folder?.templates[0]?.id ?? null)
+    setFrontPopup('template')
+    // Back to the list when a preview covers it.
+    setTemplatePreview(null)
+    if (troubleshootgunOpen) return
+    // Starts on the folder of the case's product when there is one.
+    const terms = productSearchTerms(workingProductNames)
+    const productFolder = troubleshootgunFolders.find((item) =>
+      matchesProduct({ kind: 'troubleshootgun', id: item.id, title: item.name, body: '', preview: '' }, terms),
+    )
+    setSelectedTroubleshootgunFolderId(productFolder?.id ?? null)
+    setSelectedTroubleshootgunTemplateId(null)
     setTroubleshootgunOpen(true)
   }
 
@@ -3670,13 +3322,10 @@ function App() {
   }
 
   const openCallModal = () => {
-    if (separateWindows) {
-      void window.agentor?.detachDashboard?.('call')
-      return
-    }
-    // A call already open in the panel is shown again, not restarted.
-    if (mainWindow && callModalOpen) {
-      showInPanel('call')
+    setFrontPopup('call')
+    // A call already open is shown again, not restarted.
+    if (callModalOpen) {
+      callEditorRef.current?.focus()
       return
     }
     const initialCallDraft = normalizeTokenSpacing(callTemplate)
@@ -3693,7 +3342,6 @@ function App() {
       callCopyTimeoutRef.current = null
     }
     setCallModalOpen(true)
-    if (mainWindow) showInPanel('call')
   }
 
   const closeCallModal = () => {
@@ -3857,9 +3505,10 @@ function App() {
 
     const payload: DashboardNewsItem = {
       id: dashboardNewsDraft.id,
+      kind: dashboardNewsDraft.kind ?? 'note',
       date: dashboardNewsDraft.date.trim() || getTodayIsoDate(),
       title,
-      content: dashboardNewsDraft.content.trim(),
+      content: dashboardNewsDraft.kind === 'link' ? withScheme(dashboardNewsDraft.content) : dashboardNewsDraft.content.trim(),
     }
 
     const exists = dashboardNews.some((item) => item.id === payload.id)
@@ -3872,11 +3521,11 @@ function App() {
     setSelectedDashboardNewsId(id)
     setDashboardNewsDraft({ ...payload, id })
     clearSettingsValidationTouched('dashboardNews')
-    setToast('News enregistrée.')
+    setToast('Note enregistrée.')
   }
 
   const handleDeleteDashboardNews = (item: DashboardNewsItem) => {
-    if (!window.confirm(`Supprimer la news "${item.title}" ?`)) return
+    if (!window.confirm(`Supprimer « ${noteTitle(item)} » ?`)) return
     updateDashboardNews(dashboardNews.filter((entry) => entry.id !== item.id))
     if (selectedDashboardNewsId === item.id) {
       setSelectedDashboardNewsId(null)
@@ -3954,28 +3603,6 @@ function App() {
         ))}
       </div>
     ) : null
-
-  const renderPortalCodeEditorSettings = () => (
-    <PortalCodeEditor
-      addCustomerPortalCodeLine={addCustomerPortalCodeLine} customerPortalCodes={customerPortalCodes}
-      handleRemovePortalProcedure={handleRemovePortalProcedure}
-      handleReorderPortalProcedures={handleReorderPortalProcedures}
-      hideCustomerPortalCodeLineModule={hideCustomerPortalCodeLineModule}
-      normalizedProcedureMailtos={normalizedProcedureMailtos}
-      portalProcedureEditorOpen={portalProcedureEditorOpen}
-      portalProcedureVersionMode={portalProcedureVersionMode}
-      portalVisibleLineModules={portalVisibleLineModules}
-      removeCustomerPortalCodeLine={removeCustomerPortalCodeLine}
-      selectedPortalProcedureId={selectedPortalProcedureId}
-      setPortalProcedureEditorOpen={setPortalProcedureEditorOpen}
-      setPortalProcedureVersionMode={setPortalProcedureVersionMode}
-      setSelectedPortalProcedureId={setSelectedPortalProcedureId}
-      showCustomerPortalCodeLineModule={showCustomerPortalCodeLineModule}
-      updateCustomerPortalCodeLineItem={updateCustomerPortalCodeLineItem}
-      updateCustomerPortalCodeLineMailto={updateCustomerPortalCodeLineMailto}
-      updateCustomerPortalProcedure={updateCustomerPortalProcedure}
-    />
-  )
 
   const handleClearEmail = () => {
     if (!clearArmed) {
@@ -4070,17 +3697,13 @@ function App() {
     setDashboardCalculatorFees([])
     setDashboardCalculatorCopiedKey(null)
     setSparePartCopiedId(null)
-    setActiveDashboardCatalogProductId(null)
-    setActiveDashboardCatalogEditionId(null)
     setActiveDashboardSpareProductId(null)
     setActiveDashboardPortalProcedureId(null)
     setDashboardProcedureVariant('complete')
-    setDashboardProductQuery('')
     setDashboardSparePartQuery('')
     setSnippetTooltip(null)
     setMailInsertMode('line')
     setSelectedPortalProcedureId(null)
-    setPortalProcedureEditorOpen(false)
     setClearAllArmed(false)
     setToast('Données effacées.')
   }
@@ -4412,31 +4035,6 @@ function App() {
     setReminderModalOpen(true)
   }
 
-  const renderDashboardPageButton = (
-    page: (typeof workspaceDashboardPageOptions)[number],
-    tabIndex?: number,
-  ) => (
-    <button
-      key={page.id}
-      type="button"
-      className={`dashboard-page-btn${workspaceDashboardPage === page.id ? ' is-active' : ''}`}
-      title={page.title}
-      aria-label={page.title}
-      tabIndex={tabIndex}
-      onClick={() => handleSelectWorkspaceDashboardPage(page.id)}
-    >
-      <UiIcon name={page.icon} className="dashboard-page-btn__icon" />
-      {page.id === 'tools' && dashboardNotesHasContent ? (
-        <span className="dashboard-page-btn__notification" aria-hidden="true" />
-      ) : null}
-    </button>
-  )
-
-  const topWindowZ = windowLayout.windows.reduce(
-    (max, item) => (item.minimized ? max : Math.max(max, item.z)),
-    0,
-  )
-
   // Replaces the known tags of both drafts with the active case values. Tags
   // without a value (missing or in conflict) stay visible in the text.
   const handleCopyBridgeToken = async () => {
@@ -4457,51 +4055,54 @@ function App() {
     return didCopy
   }
 
-  const renderDashboardWindowButton = (option: (typeof dashboardWindowOptions)[number]) => {
-    const frame = windowLayout.windows.find((item) => item.kind === option.id)
-    const detached = detachedKinds.includes(option.id)
-    const inPanel = panelItem === referenceItem(option.id)
-    const state = detached
-      ? ' is-detached'
-      : inPanel
-        ? ' is-open'
-        : !frame
-          ? ''
-          : frame.minimized
-            ? ' is-minimized'
-            : ' is-open'
-    const needsCheck =
-      option.id === 'case' &&
-      Boolean(
-        caseContextState.context &&
-          Object.values(caseContextState.context.fields).some((field) => field?.status === 'conflict'),
-      )
-    return (
-      <button
-        key={option.id}
-        type="button"
-        className={`window-launcher__btn${state}`}
-        title={detached ? `${option.title} (fenêtre séparée)` : option.title}
-        aria-label={option.title}
-        aria-pressed={detached || inPanel || Boolean(frame && !frame.minimized)}
-        onClick={() => handleToggleDashboardWindow(option.id)}
-      >
-        <UiIcon name={option.icon} className="window-launcher__icon" />
-        {(option.id === 'reminders' && dashboardNotesHasContent) || needsCheck ? (
-          <span className="window-launcher__badge" aria-hidden="true" />
-        ) : null}
-      </button>
-    )
+  const toolTabs: ToolTab[] = dashboardWindowOptions.map((option) => ({
+    id: option.id,
+    title: option.title,
+    alert: option.id === 'reminders' && dashboardNotesHasContent,
+    detached: detachedKinds.includes(option.id),
+  }))
+
+  const selectTool = (kind: DashboardWindowKind) => {
+    if (detachedKinds.includes(kind)) {
+      // Already in its window: bring it to the front.
+      void window.agentor?.detachDashboard?.(kind)
+      return
+    }
+    setDrawerTool(kind === drawerTool ? null : kind)
+    setLastTool(kind)
+  }
+
+  const toggleDrawer = () => {
+    if (drawerTool) setDrawerTool(null)
+    else selectTool(detachedKinds.includes(lastTool) ? (toolTabs.find((tab) => !tab.detached)?.id ?? lastTool) : lastTool)
+  }
+
+  const detachTool = (kind: DashboardWindowKind, screenX: number, screenY: number) => {
+    void window.agentor?.detachDashboard?.(kind, screenX, screenY)
+  }
+
+  // Reminder set from the case bar: the case already has its number there. A
+  // case has one reminder, a new delay replaces the previous one.
+  const remindActiveCase = (durationHours: RqtReminder['durationHours']) => {
+    const rqt = workingCase?.caseKey.number?.replace(/^RQT-/i, '') ?? ''
+    if (!rqt) {
+      openNewRqtReminder()
+      return
+    }
+    const dueAt = new Date(Date.now() + durationHours * 3_600_000).toISOString()
+    const others = rqtReminders.filter((reminder) => reminder.rqt.replace(/^RQT-/i, '') !== rqt)
+    updateSettings({ rqtReminders: [...others, { id: createId('rqt-reminder'), rqt, durationHours, dueAt }] })
+    setToast(`Rappel dans ${durationHours < 1 ? `${durationHours * 60} min` : `${durationHours} h`}.`)
   }
 
   const renderDashboardWindowContent = (kind: DashboardWindowKind) => {
     if (kind === 'case') return null
     if (kind === 'reminders') return renderDashboardRemindersBlock()
     if (kind === 'news') return renderDashboardNewsBlock()
-    if (kind === 'calculator') return renderWorkspaceDashboardVatPanel('Price calculator')
-    if (kind === 'portal') return renderWorkspaceDashboardPortalPanel('Portal procédures')
-    if (kind === 'parts') return renderWorkspaceDashboardSparePartsPanel('SKU’s')
-    return renderWorkspaceDashboardDecorationsPanel('Ascii Wall')
+    if (kind === 'calculator') return renderWorkspaceDashboardVatPanel()
+    if (kind === 'portal') return renderWorkspaceDashboardPortalPanel()
+    if (kind === 'parts') return renderWorkspaceDashboardSparePartsPanel()
+    return renderWorkspaceDashboardDecorationsPanel()
   }
 
   // Mail and task columns, side by side.
@@ -4511,11 +4112,9 @@ function App() {
       emailCopied={emailCopied} emailCopyPulse={emailCopyPulse} emailEditorRef={emailEditorRef}
       emailTags={emailTags} handleClearEmail={handleClearEmail} handleCopyEmail={handleCopyEmail}
       mailInsertMode={mailInsertMode} mailInsertModeLabel={mailInsertModeLabel}
-      openCallModal={openCallModal} openLink={openLink} openTroubleshootgun={openTroubleshootgun}
-      renderDashboardWindowButton={renderDashboardWindowButton}
-      resolvedQuickLinks={resolvedQuickLinks}
       setEmailClearPulse={setEmailClearPulse} setEmailCopyPulse={setEmailCopyPulse}
       triggerPulse={triggerPulse} updateEmailDraft={updateEmailDraft}
+      onOpenTroubleshootgun={openTroubleshootgun} troubleshootgunOpen={troubleshootgunOpen}
       search={
         <SectionSearch
           className="section-search--mail" entries={mailSearchEntries} productTerms={workingProductTerms}
@@ -4530,6 +4129,14 @@ function App() {
             if (template) openTemplatePreview(template)
           }}
         />
+      }
+      tools={
+        <ToolsDrawer
+          tabs={toolTabs} current={drawerTool} onSelect={selectTool} onToggle={toggleDrawer}
+          onDetach={canDetach ? detachTool : undefined}
+        >
+          {drawerTool ? renderDashboardWindowContent(drawerTool) : null}
+        </ToolsDrawer>
       }
     />
   )
@@ -4562,289 +4169,100 @@ function App() {
     />
   )
 
-  const panelEntry = (item: PanelItem): ContextPanelEntry => {
-    const kind = referenceKind(item)
-    if (kind) {
-      const option = dashboardWindowOptions.find((entry) => entry.id === kind)
-      return { id: item, title: option?.title ?? kind, icon: option?.icon ?? 'dashboard' }
-    }
-    if (item === 'call') return { id: item, title: 'Appel téléphonique', icon: 'phone' }
-    if (item === 'edit') return { id: item, title: `Modifier · ${editedItem()?.name ?? ''}`, icon: 'edit' }
-    if (item === 'troubleshootgun') return { id: item, title: 'Troubleshotgun', icon: 'target' }
-    const template = resolvePreviewTemplate(templatePreview, {
-      templates: data.templates,
-      troubleshootgunFolders,
-      crmTemplate: crmPreviewTemplate,
-    })
-    return { id: item, title: template?.name ?? 'Aperçu du template', icon: 'template' }
-  }
+  const previewTemplate = templatePreview
+    ? resolvePreviewTemplate(templatePreview, { templates: data.templates, troubleshootgunFolders, crmTemplate: crmPreviewTemplate })
+    : null
 
-  const closePanel = (item: PanelItem) => {
-    if (item === 'preview') setTemplatePreview(null)
-    else if (item === 'troubleshootgun') setTroubleshootgunOpen(false)
-    else if (item === 'call') closeCallModal()
-    else if (item === 'edit') setEditTarget(null)
-    else setPanelStack((prev) => closePanelItem(prev, item))
-  }
-
-  // Name, text and translation count of the item in the quick editor.
-  const editedItem = () => {
-    if (!editTarget) return null
-    const { kind, id, folderId } = editTarget
-    if (kind === 'snippet') {
-      const item = data.snippets.find((entry) => entry.id === id)
-      return item ? { name: item.title, content: item.content, translations: 0 } : null
-    }
-    if (kind === 'template') {
-      const item = data.templates.find((entry) => entry.id === id)
-      return item ? { name: item.name, content: item.content, translations: item.translations?.length ?? 0 } : null
-    }
-    if (kind === 'troubleshootgun') {
-      const item = troubleshootgunFolders.find((folder) => folder.id === folderId)?.templates.find((entry) => entry.id === id)
-      return item ? { name: item.name, content: item.content, translations: item.translations?.length ?? 0 } : null
-    }
-    const item = data.taskTemplates.find((entry) => entry.id === id)
-    return item ? { name: item.name, content: item.content, translations: 0 } : null
-  }
-
-  const saveEditedItem = (name: string, content: string) => {
-    if (!editTarget) return
-    const { kind, id, folderId } = editTarget
-    setData((prev) => {
-      if (kind === 'snippet') {
-        return { ...prev, snippets: prev.snippets.map((entry) => (entry.id === id ? { ...entry, title: name, content } : entry)) }
-      }
-      if (kind === 'template') {
-        return { ...prev, templates: prev.templates.map((entry) => (entry.id === id ? { ...entry, name, content } : entry)) }
-      }
-      if (kind === 'troubleshootgun') {
-        return {
-          ...prev,
-          settings: {
-            ...prev.settings,
-            troubleshootgunFolders: (prev.settings.troubleshootgunFolders ?? []).map((folder) =>
-              folder.id === folderId
-                ? { ...folder, templates: folder.templates.map((entry) => (entry.id === id ? { ...entry, name, content } : entry)) }
-                : folder,
-            ),
-          },
-        }
-      }
-      return { ...prev, taskTemplates: prev.taskTemplates.map((entry) => (entry.id === id ? { ...entry, name, content } : entry)) }
-    })
-    setEditTarget(null)
-    setToast('Modification enregistrée.')
-  }
-
-  // The main window applies what a popup sends: a template import, call notes.
-  const mainActionRef = useRef<(action: unknown) => void>(() => {})
-  mainActionRef.current = (raw) => {
-    if (!raw || typeof raw !== 'object') return
-    const action = raw as { type?: unknown; mode?: unknown; preview?: unknown; text?: unknown }
-    const entry = (raw as { entry?: { id?: unknown; content?: unknown; createdAt?: unknown } }).entry
-    if (action.type === 'call-save') {
-      if (!entry || typeof entry.id !== 'string' || typeof entry.content !== 'string' || typeof entry.createdAt !== 'string') return
-      const saved = { id: entry.id, content: entry.content, createdAt: entry.createdAt }
-      setData((prev) => ({
-        ...prev,
-        callHistory: [saved, ...prev.callHistory.filter((item) => item.id !== saved.id)].slice(0, CALL_HISTORY_LIMIT),
-      }))
-      return
-    }
-    if (action.type === 'task-insert' && typeof action.text === 'string') {
-      insertTaskText(action.text, 'section-4')
-      setToast('Notes de l’appel ajoutées à la tâche.')
-      return
-    }
-    const preview = action.preview as TemplatePreviewState | undefined
-    if (
-      action.type === 'template-import' &&
-      preview &&
-      typeof preview.templateId === 'string' &&
-      typeof preview.language === 'string' &&
-      Array.isArray(preview.selectedEmailLines) &&
-      Array.isArray(preview.selectedTaskSections)
-    ) {
-      importTemplatePreview(action.mode === 'insert' ? 'insert' : 'replace', preview)
-    }
-  }
-  useEffect(() => {
-    if (!mainWindow) return
-    return window.agentor?.onMainAction?.((action) => mainActionRef.current(action))
-  }, [mainWindow])
-
-  // A popup starts on its own: the call with the call template, Troubleshotgun
-  // on the folder of the case's product.
-  const popupStartedRef = useRef(false)
-  const startPopupRef = useRef<() => void>(() => {})
-  startPopupRef.current = () => {
-    if (popupTool === 'call') {
-      openCallModal()
-      return
-    }
-    const terms = productSearchTerms(workingProductNames)
-    const productFolder = troubleshootgunFolders.find((item) =>
-      matchesProduct({ kind: 'troubleshootgun', id: item.id, title: item.name, body: '', preview: '' }, terms),
-    )
-    setSelectedTroubleshootgunFolderId(productFolder?.id ?? null)
-    setSelectedTroubleshootgunTemplateId(null)
-    setTroubleshootgunOpen(true)
-  }
-  useEffect(() => {
-    if (!popupTool || !loaded || popupStartedRef.current) return
-    popupStartedRef.current = true
-    startPopupRef.current()
-  }, [loaded, popupTool])
-  // Closing the call (Escape) closes its window.
-  const popupCallShownRef = useRef(false)
-  useEffect(() => {
-    if (popupTool !== 'call') return
-    if (callModalOpen) popupCallShownRef.current = true
-    else if (popupCallShownRef.current) window.close()
-  }, [callModalOpen, popupTool])
-  // The call is saved while it is written, so closing its window loses nothing.
-  useEffect(() => {
-    if (popupTool !== 'call' || !callModalOpen) return
-    const handle = window.setTimeout(() => persistCallDraft(currentCallMemoryLocked ? currentCallMemory : undefined), 400)
-    return () => window.clearTimeout(handle)
-  }, [callDraft, callModalOpen, currentCallMemory, currentCallMemoryLocked, persistCallDraft, popupTool])
-
-  // Popup Troubleshotgun: the import goes to the main window, which holds the drafts.
-  const sendTemplateToMain = (mode: 'replace' | 'insert' = 'replace') => {
-    if (!templatePreview) return
-    void window.agentor?.sendToMain?.({ type: 'template-import', mode, preview: templatePreview })
-    setTemplatePreview(null)
-    setToast('Envoyé dans le mail et la tâche.')
-  }
-
-  const renderPanelContent = (item: PanelItem) => {
-    const kind = referenceKind(item)
-    if (kind) return renderDashboardWindowContent(kind)
-    if (item === 'edit') {
-      const edited = editedItem()
-      if (!editTarget || !edited) return <p className="context-panel__note">Cet élément n’existe plus.</p>
-      const settingsTab: SettingsTab =
-        editTarget.kind === 'snippet'
-          ? 'snippets'
-          : editTarget.kind === 'template'
-            ? 'templates'
-            : editTarget.kind === 'troubleshootgun'
-              ? 'troubleshootgun'
-              : editTarget.kind === 's-task'
-                ? 'sTasks'
-                : 'fTasks'
-      return (
-        <LibraryItemEditor
-          key={`${editTarget.kind}-${editTarget.folderId ?? ''}-${editTarget.id}`}
-          kind={editTarget.kind}
-          name={edited.name}
-          content={edited.content}
-          translationCount={edited.translations}
-          onSave={saveEditedItem}
-          onCancel={() => setEditTarget(null)}
-          onOpenSettings={() => {
-            openSettingsTab(settingsTab)
-            setEditOpen(true)
+  // Over the columns, and left open while writing: the call, then the templates
+  // (Troubleshotgun, and the preview of any template).
+  const renderPopups = () => (
+    <>
+      {callModalOpen ? (
+        <Popup
+          id="call" title="Appel" size={{ width: 760, height: 480 }}
+          front={frontPopup === 'call'} onFocus={() => setFrontPopup('call')} onClose={closeCallModal}
+        >
+          <CallModal
+            callCopied={callCopied} callDraft={callDraft} callEditorRef={callEditorRef}
+            callModalHistoryItems={callModalHistoryItems}
+            currentCallMemory={currentCallMemory} currentCallMemoryLocked={currentCallMemoryLocked}
+            currentCallPreview={currentCallPreview} handleCopyCall={handleCopyCall}
+            selectedCallHistoryId={selectedCallHistoryId} setCallDraft={setCallDraft}
+            setCurrentCallMemory={setCurrentCallMemory}
+            setCurrentCallMemoryLocked={setCurrentCallMemoryLocked}
+            setSelectedCallHistoryId={setSelectedCallHistoryId} updateCallDraft={updateCallDraft}
+            onSendToTask={() => {
+              const notes = normalizeCallDraftForCopy(callDraft).trim()
+              if (!notes) return
+              insertTaskText(notes, 'section-4')
+              setToast('Notes de l’appel ajoutées à la tâche.')
+            }}
+          />
+        </Popup>
+      ) : null}
+      {templatePreview || troubleshootgunOpen ? (
+        <Popup
+          id="template" title={templatePreview ? previewTemplate?.name || 'Modèle' : 'Troubleshotgun'}
+          size={{ width: 820, height: 560 }}
+          front={frontPopup === 'template'} onFocus={() => setFrontPopup('template')}
+          onBack={templatePreview && troubleshootgunOpen ? () => setTemplatePreview(null) : undefined}
+          onClose={() => {
+            setTemplatePreview(null)
+            setTroubleshootgunOpen(false)
           }}
-        />
-      )
-    }
-    if (item === 'preview') {
-      return templatePreview ? (
-        <TemplatePreviewModal
-          data={data} importTemplatePreview={popupTool ? sendTemplateToMain : importTemplatePreview}
-          setTemplatePreview={setTemplatePreview} taskSectionNames={taskSectionNames}
-          templatePreview={templatePreview} troubleshootgunFolders={troubleshootgunFolders}
-          mailHasContent={Boolean(data.emailDraft.replace(/\u200b/g, '').trim())}
-          crmTemplate={crmPreviewTemplate}
-          onComposeInCrm={bridgeJobs.available ? () => void composeCrmTemplateInCrm() : undefined}
-        />
-      ) : null
-    }
-    if (item === 'troubleshootgun') {
-      return (
-        <TroubleshootgunPanel
-          data={data} openTemplatePreview={openTemplatePreview}
-          selectedTroubleshootgunFolderId={selectedTroubleshootgunFolderId}
-          selectedTroubleshootgunTemplateId={selectedTroubleshootgunTemplateId}
-          setSelectedTroubleshootgunFolderId={setSelectedTroubleshootgunFolderId}
-          setSelectedTroubleshootgunTemplateId={setSelectedTroubleshootgunTemplateId}
-          troubleshootgunFolders={[...troubleshootgunFolders].sort((a, b) =>
-            Number(matchesProduct({ kind: 'troubleshootgun', id: b.id, title: b.name, body: '', preview: '' }, workingProductTerms)) -
-            Number(matchesProduct({ kind: 'troubleshootgun', id: a.id, title: a.name, body: '', preview: '' }, workingProductTerms))
+        >
+          {templatePreview ? (
+            <TemplatePreviewModal
+              data={data} importTemplatePreview={importTemplatePreview}
+              setTemplatePreview={setTemplatePreview} taskSectionNames={taskSectionNames}
+              templatePreview={templatePreview} troubleshootgunFolders={troubleshootgunFolders}
+              mailHasContent={Boolean(data.emailDraft.replace(/\u200b/g, '').trim())}
+              crmTemplate={crmPreviewTemplate}
+              onComposeInCrm={bridgeJobs.available ? () => void composeCrmTemplateInCrm() : undefined}
+            />
+          ) : (
+            <TroubleshootgunPanel
+              openTemplatePreview={openTemplatePreview}
+              selectedTroubleshootgunFolderId={selectedTroubleshootgunFolderId}
+              selectedTroubleshootgunTemplateId={selectedTroubleshootgunTemplateId}
+              setSelectedTroubleshootgunFolderId={setSelectedTroubleshootgunFolderId}
+              setSelectedTroubleshootgunTemplateId={setSelectedTroubleshootgunTemplateId}
+              troubleshootgunFolders={[...troubleshootgunFolders].sort((a, b) =>
+                Number(matchesProduct({ kind: 'troubleshootgun', id: b.id, title: b.name, body: '', preview: '' }, workingProductTerms)) -
+                Number(matchesProduct({ kind: 'troubleshootgun', id: a.id, title: a.name, body: '', preview: '' }, workingProductTerms))
+              )}
+            />
           )}
-        />
-      )
-    }
-    return (
-      <CallModal
-        callCopied={callCopied} callDraft={callDraft} callEditorRef={callEditorRef}
-        callModalHistoryItems={callModalHistoryItems}
-        currentCallMemory={currentCallMemory} currentCallMemoryLocked={currentCallMemoryLocked}
-        currentCallPreview={currentCallPreview} handleCopyCall={handleCopyCall}
-        selectedCallHistoryId={selectedCallHistoryId} setCallDraft={setCallDraft}
-        setCurrentCallMemory={setCurrentCallMemory}
-        setCurrentCallMemoryLocked={setCurrentCallMemoryLocked}
-        setSelectedCallHistoryId={setSelectedCallHistoryId} updateCallDraft={updateCallDraft}
-        onSendToTask={() => {
-          const notes = normalizeCallDraftForCopy(callDraft).trim()
-          if (!notes) return
-          if (popupTool) {
-            void window.agentor?.sendToMain?.({ type: 'task-insert', text: notes })
-          } else {
-            insertTaskText(notes, 'section-4')
-          }
-          setToast('Notes de l’appel ajoutées à la tâche.')
-        }}
-      />
-    )
-  }
-
+        </Popup>
+      ) : null}
+    </>
+  )
 
   const renderSettingsSlider = (
     label: string,
     valueLabel: string,
-    minLabel: string,
-    maxLabel: string,
     value: number,
     min: number,
     max: number,
-    step: number | string,
+    step: number,
     onChange: (next: number) => void,
-    options?: {
-      description?: string
-      disabled?: boolean
-    },
-  ) => {
-    const progress = getSliderProgress(value, min, max)
-    const sliderBackground = `linear-gradient(90deg, rgba(88, 101, 242, 0.78) 0%, rgba(88, 101, 242, 0.78) ${progress}, rgba(255, 255, 255, 0.12) ${progress}, rgba(255, 255, 255, 0.12) 100%)`
-
-    return (
-      <div className={`settings-slider${options?.disabled ? ' is-disabled' : ''}`}>
-        <div className="settings-slider__head">
-          <div className="settings-slider__meta">
-            <div className="settings-slider__label">{label}</div>
-          </div>
-          <div className="settings-slider__value">{valueLabel}</div>
-        </div>
+    options?: { description?: string; disabled?: boolean },
+  ) => (
+    <label className={`setting${options?.disabled ? ' is-disabled' : ''}`}>
+      <span className="setting__text">
+        <strong>{label}</strong>
+        {options?.description ? <small>{options.description}</small> : null}
+      </span>
+      <span className="setting__slider">
         <input
-          className="range range--settings"
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          disabled={options?.disabled}
-          style={{ background: sliderBackground }}
+          type="range" min={min} max={max} step={step} value={value} disabled={options?.disabled}
+          style={{ '--filled': getSliderProgress(value, min, max) } as CSSProperties}
           onChange={(event) => onChange(Number(event.target.value))}
         />
-        <div className="settings-slider__legend">
-          <span>{minLabel}</span>
-          <span>{maxLabel}</span>
-        </div>
-      </div>
-    )
-  }
+        <output>{valueLabel}</output>
+      </span>
+    </label>
+  )
 
   const renderDashboardRemindersBlock = () => (
     <RemindersBlock
@@ -4855,22 +4273,21 @@ function App() {
   )
 
   const renderDashboardNewsBlock = () => (
-    <NewsBlock
-      dashboardNewsSorted={dashboardNewsSorted} handleProcedureLinkClick={handleProcedureLinkClick}
+    <NotesPanel
+      notes={dashboardNews} createNote={() => ({ ...getEmptyDashboardNewsDraft(), id: createId('note') })}
+      onSave={(note) =>
+        updateDashboardNews(
+          dashboardNews.some((item) => item.id === note.id)
+            ? dashboardNews.map((item) => (item.id === note.id ? note : item))
+            : [note, ...dashboardNews],
+        )
+      }
+      onDelete={(id) => updateDashboardNews(dashboardNews.filter((item) => item.id !== id))}
+      onCopy={handleCopyContextValue} onOpenLink={openLink} handleProcedureLinkClick={handleProcedureLinkClick}
     />
   )
 
-  const renderWorkspaceDashboardNewsNotesPanel = (title: string) => (
-    <article className="workspace-dashboard__panel workspace-dashboard__panel--news-notes">
-      <div className="workspace-dashboard__panel-title">{title}</div>
-      <div className="workspace-dashboard__news-notes-grid">
-        {renderDashboardRemindersBlock()}
-        {renderDashboardNewsBlock()}
-      </div>
-    </article>
-  )
-
-  const renderWorkspaceDashboardDecorationsPanel = (title: string) => (
+  const renderWorkspaceDashboardDecorationsPanel = () => (
     <DecorationsPanel
       addDashboardDecoration={addDashboardDecoration}
       closeDashboardDecorationComposer={closeDashboardDecorationComposer}
@@ -4882,13 +4299,13 @@ function App() {
       deleteDashboardDecoration={deleteDashboardDecoration}
       handleCopyDashboardDecoration={handleCopyDashboardDecoration}
       openDashboardDecorationComposer={openDashboardDecorationComposer}
-      setDashboardDecorationDraft={setDashboardDecorationDraft} title={title}
+      setDashboardDecorationDraft={setDashboardDecorationDraft}
     />
   )
 
-  const renderWorkspaceDashboardVatPanel = (title: string) => (
+  const renderWorkspaceDashboardVatPanel = () => (
     <CalculatorPanel
-      title={title} items={dashboardCalculatorItems} fees={dashboardCalculatorFees}
+      items={dashboardCalculatorItems} fees={dashboardCalculatorFees}
       totals={dashboardCalculatorTotals} copiedKey={dashboardCalculatorCopiedKey}
       onAddItem={addDashboardCalculatorItem} onUpdateItem={updateDashboardCalculatorItem}
       onAdjustQuantity={adjustDashboardCalculatorQuantity} onRemoveItem={removeDashboardCalculatorItem}
@@ -4899,7 +4316,7 @@ function App() {
     />
   )
 
-  const renderWorkspaceDashboardSparePartsPanel = (title: string) => (
+  const renderWorkspaceDashboardSparePartsPanel = () => (
     <SparePartsPanel
       activeDashboardSpareProduct={activeDashboardSpareProduct}
       activeDashboardSpareProductId={activeDashboardSpareProductId}
@@ -4908,11 +4325,10 @@ function App() {
       handleCopySparePartSku={handleCopySparePartSku}
       setActiveDashboardSpareProductId={setActiveDashboardSpareProductId}
       setDashboardSparePartQuery={setDashboardSparePartQuery} sparePartCopiedId={sparePartCopiedId}
-      title={title}
     />
   )
 
-  const renderWorkspaceDashboardPortalPanel = (title: string) => (
+  const renderWorkspaceDashboardPortalPanel = () => (
     <PortalPanel
       activeDashboardPortalProcedure={activeDashboardPortalProcedure}
       activeDashboardPortalProcedureId={activeDashboardPortalProcedureId}
@@ -4923,62 +4339,8 @@ function App() {
       normalizedProcedureMailtos={normalizedProcedureMailtos} portalCopiedId={portalCopiedId}
       portalQuickCopiedId={portalQuickCopiedId}
       setActiveDashboardPortalProcedureId={setActiveDashboardPortalProcedureId}
-      setDashboardProcedureVariant={setDashboardProcedureVariant} title={title}
+      setDashboardProcedureVariant={setDashboardProcedureVariant}
     />
-  )
-
-  const renderWorkspaceDashboardContent = () => {
-    if (workspaceDashboardPage === 'tools') {
-      return (
-        <div className="workspace-dashboard__single workspace-dashboard__single--news-notes">
-          {renderWorkspaceDashboardNewsNotesPanel('News et Rappels')}
-        </div>
-      )
-    }
-
-    if (workspaceDashboardPage === 'calculator') {
-      return (
-        <div className="workspace-dashboard__single">
-          {renderWorkspaceDashboardVatPanel('Price calculator')}
-        </div>
-      )
-    }
-
-    if (workspaceDashboardPage === 'portal') {
-      return (
-        <div className="workspace-dashboard__single">
-          {renderWorkspaceDashboardPortalPanel('Portal procédures')}
-        </div>
-      )
-    }
-
-    if (workspaceDashboardPage === 'parts') {
-      return (
-        <div className="workspace-dashboard__single">
-          {renderWorkspaceDashboardSparePartsPanel('SKU’s')}
-        </div>
-      )
-    }
-
-    if (workspaceDashboardPage === 'decorations') {
-      return (
-        <div className="workspace-dashboard__single">
-          {renderWorkspaceDashboardDecorationsPanel('Ascii Wall')}
-        </div>
-      )
-    }
-
-    return (
-      <div className="workspace-dashboard__single">
-        {renderWorkspaceDashboardNewsNotesPanel('News et Rappels')}
-      </div>
-    )
-  }
-
-  const renderDashboardPageNavigation = () => (
-    <div className="dashboard-shell__nav">
-      {workspaceDashboardPageOptions.map((page) => renderDashboardPageButton(page))}
-    </div>
   )
 
   const renderReminderDialog = () => (
@@ -4995,7 +4357,7 @@ function App() {
 
   if (!loaded) {
     return (
-      <div className={`app-loading${isProcedureWindow ? ' app-loading--procedure' : ''}`}>
+      <div className="app-loading">
         <div className="app-loading__card">
           <div className="app-loading__title">Chargement des données…</div>
         </div>
@@ -5003,88 +4365,14 @@ function App() {
     )
   }
 
-  if (popupTool) {
-    const title = popupTool === 'call' ? 'Appel téléphonique' : 'Troubleshotgun'
-    return (
-      <>
-        <div className="detached-dashboard popup-tool" data-window={popupTool}>
-          <header className="detached-dashboard__bar">
-            <UiIcon name={popupTool === 'call' ? 'phone' : 'target'} className="floating-window__icon" />
-            <span className="floating-window__title">{templatePreview && popupTool === 'troubleshootgun' ? 'Aperçu' : title}</span>
-            {templatePreview && popupTool === 'troubleshootgun' ? (
-              <button type="button" className="ghost popup-tool__back" onClick={() => setTemplatePreview(null)}>
-                Retour à la liste
-              </button>
-            ) : null}
-          </header>
-          <div className="detached-dashboard__body floating-window__body popup-tool__body">
-            {popupTool === 'call'
-              ? callModalOpen
-                ? renderPanelContent('call')
-                : null
-              : templatePreview
-                ? renderPanelContent('preview')
-                : renderPanelContent('troubleshootgun')}
-          </div>
-        </div>
-        {toast ? <div className="toast">{toast}</div> : null}
-      </>
-    )
-  }
-
   if (detachedKind) {
-    const option = dashboardWindowOptions.find((item) => item.id === detachedKind)
     return (
       <>
-        <div className="detached-dashboard dashboard-tool" data-window={detachedKind}>
-          <header className="detached-dashboard__bar">
-            <span className="dashboard-tool__symbol"><UiIcon name={option?.icon ?? 'dashboard'} /></span>
-            <div className="dashboard-tool__heading">
-              <h1>{option?.title ?? 'Dashboard'}</h1>
-              <p>{{ reminders: 'Les échéances de vos dossiers', news: 'Informations et mises à jour', calculator: 'Prix, livraison et TVA', portal: 'Retrouver et copier une procédure', parts: 'Références et pièces détachées', decorations: 'Vos textes à copier', case: '' }[detachedKind]}</p>
-            </div>
-            <button
-              type="button"
-              className="dashboard-tool__attach"
-              title="Remettre dans la fenêtre principale"
-              aria-label="Remettre dans la fenêtre principale"
-              onClick={() => void window.agentor?.attachDashboard?.(detachedKind)}
-            >
-              <UiIcon name="attach" /><span>Regrouper</span>
-            </button>
-          </header>
-          <div className="detached-dashboard__body floating-window__body">
-            {renderDashboardWindowContent(detachedKind)}
-          </div>
-        </div>
+        <main className="tool-window">
+          <div className="tools-drawer__content">{renderDashboardWindowContent(detachedKind)}</div>
+        </main>
         {renderReminderDialog()}
         {toast ? <div className="toast">{toast}</div> : null}
-      </>
-    )
-  }
-
-  if (isProcedureWindow) {
-    return (
-      <>
-        <div className="dashboard-shell">
-          <div className="dashboard-main">
-            <header className="dashboard-header">
-              <div>
-                <div className="dashboard-header__title">
-                  <UiIcon name="dashboard" className="dashboard-header__icon" />
-                  <span>Dashboard</span>
-                </div>
-              </div>
-              <button className="ghost" type="button" onClick={() => window.close()}>
-                Fermer
-              </button>
-            </header>
-
-            {renderDashboardPageNavigation()}
-
-            <div className="dashboard-browser">{renderWorkspaceDashboardContent()}</div>
-          </div>
-        </div>
       </>
     )
   }
@@ -5145,73 +4433,28 @@ function App() {
         onOpenSettings={() => openSettingsTab('connections')}
         settingsLabel={editButtonLabel}
         onOpenAppSettings={() => setEditOpen(true)}
+        quickLinks={resolvedQuickLinks}
+        onOpenLink={(link) => {
+          if (link.url.trim()) openLink(link.url)
+          else {
+            openSettingsTab('quickLinks')
+            setEditOpen(true)
+          }
+        }}
+        callOpen={callModalOpen}
+        onCall={openCallModal}
+        onRemind={remindActiveCase}
       />
-      <div className={`app-shell app-shell--with-case-bar${panelItem ? ' app-shell--with-panel' : ''}`}>
+      <div className="app-shell app-shell--with-case-bar">
       <LibrarySidebar
         snippets={data.snippets} snippetCategories={data.categories} categoryColorById={categoryColorById}
-        templates={data.templates} mailTemplateCategories={mailTemplateCategories}
-        troubleshootgunFolders={troubleshootgunFolders} taskTemplates={data.taskTemplates}
-        taskKind={normalizeTaskTemplateKind} procedures={dashboardPortalProcedures}
-        productNames={workingProductNames} productLabel={workingProductName || null}
-        onSnippet={insertSnippet} onTemplate={openTemplatePreview} onTask={applyTaskTemplate}
-        onProcedure={(procedureId) => {
-          setActiveDashboardPortalProcedureId(procedureId)
-          try {
-            window.localStorage.setItem(PORTAL_PROCEDURE_STORAGE_KEY, JSON.stringify({ id: procedureId, at: Date.now() }))
-          } catch {
-            // The separate window then opens on its last procedure.
-          }
-          showDashboardWindow('portal')
-        }}
-        showSnippetTooltip={showSnippetTooltip} hideSnippetTooltip={hideSnippetTooltip}
-        underPanel={Boolean(panelItem) && panelNarrow}
-        hiddenPanelTitle={panelHidden && panelStack.length ? panelEntry(panelStack[panelStack.length - 1]).title : null}
-        onShowPanel={() => setPanelHidden(false)}
-        onEdit={(entry) => {
-          // A procedure is edited in its own screen, a CRM template in the CRM.
-          if (entry.kind === 'procedure' || entry.kind === 'crm') return
-          setEditTarget({ kind: entry.kind, id: entry.id, folderId: entry.folderId })
-          showInPanel('edit')
-        }}
+        onSnippet={insertSnippet} showSnippetTooltip={showSnippetTooltip} hideSnippetTooltip={hideSnippetTooltip}
       />
-      {panelItem ? (
-        <ContextPanel
-          current={panelEntry(panelItem)}
-          previous={panelStack.slice(0, -1).map(panelEntry)}
-          onShow={(id) => showInPanel(id as PanelItem)}
-          onClose={() => closePanel(panelItem)}
-          onFloat={
-            referenceKind(panelItem)
-              ? () => {
-                  const kind = referenceKind(panelItem) as DashboardWindowKind
-                  setPanelStack((prev) => closePanelItem(prev, panelItem))
-                  setWindowLayout((prev) => openWindow(prev, kind, getWindowViewport()))
-                }
-              : undefined
-          }
-          onDetach={
-            referenceKind(panelItem) && canDetach
-              ? () => {
-                  setPanelStack((prev) => closePanelItem(prev, panelItem))
-                  handleDetachDashboard(referenceKind(panelItem) as DashboardWindowKind)
-                }
-              : undefined
-          }
-        >
-          {renderPanelContent(panelItem)}
-        </ContextPanel>
-      ) : null}
-
       {renderMailWorkspace()}
       {renderTaskSidebar()}
     </div>
+    {renderPopups()}
 
-    <WindowLayer
-      appZoom={appZoom} canDetach={canDetach} getWindowViewport={getWindowViewport}
-      handleDetachDashboard={handleDetachDashboard}
-      renderDashboardWindowContent={renderDashboardWindowContent} setWindowLayout={setWindowLayout}
-      topWindowZ={topWindowZ} windowLayout={windowLayout}
-    />
     {toast ? <div className="toast">{toast}</div> : null}
     {typeof document !== 'undefined' && draftBoxTooltip
       ? createPortal(
@@ -5242,130 +4485,67 @@ function App() {
     ) : null}
 
     {editOpen ? (
-        <div className="modal-backdrop" onClick={() => setEditOpen(false)}>
-          <div className="modal modal--settings" onClick={(event) => event.stopPropagation()}>
-            <div className="modal__header">
-              <div className="modal__title-group">
-                <div className="brand__title brand__title--with-icon">
-                  <UiIcon name="settings" className="brand__title-icon" />
-                  <span>Paramètres</span>
-                  <span className="version-pill version-pill--settings">v{APP_VERSION_LABEL}</span>
-                </div>
-              </div>
-            <div className="modal-actions modal-actions--settings">
-                <button
-                  className="btn btn--ghost btn--small btn--with-icon"
-                  type="button"
-                  onClick={() => setEditOpen(false)}
-                >
-                  <ButtonIcon name="close" />
-                  Fermer
-                </button>
-              </div>
-            </div>
-
-            <div className="settings-layout edit-layout">
-              <aside className="settings-layout__nav">
-                <div className="settings-layout__nav-search">
-                  <UiIcon name="search" className="settings-layout__nav-search-icon" />
-                  <input
-                    type="search"
-                    value={settingsSearch}
-                    placeholder="Rechercher un réglage"
-                    aria-label="Rechercher dans les paramètres"
-                    onChange={(event) => setSettingsSearch(event.target.value)}
-                  />
-                </div>
-                <div className="settings-layout__nav-scroll">
+        <div className="settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditOpen(false) }}>
+          <div className="settings" role="dialog" aria-modal="true" aria-label="Paramètres">
+            <aside className="settings__nav">
+              <h1>Paramètres</h1>
+              <input
+                type="search"
+                className="settings__search"
+                value={settingsSearch}
+                placeholder="Rechercher"
+                aria-label="Rechercher dans les paramètres"
+                onChange={(event) => setSettingsSearch(event.target.value)}
+              />
+              <nav className="settings__menu">
                 {filteredSettingsNavigation.map((section) => (
-                  <div className="settings-layout__nav-section" key={section.id}>
-                    <div className="settings-layout__nav-title">
-                      <UiIcon name={section.icon} className="settings-layout__nav-title-icon" />
-                      <span>{section.label}</span>
-                    </div>
-                    <div className="settings-layout__nav-items">
-                      {section.items.map((item) => {
-                        const issueCount = settingsIssueCounts[item.id] ?? 0
-                        // Sub-pages (categories, formatting) appear under their
-                        // parent only while that family is open, or when searching.
-                        const family = item.parent ?? item.id
-                        const familyOpen =
-                          editTab === family ||
-                          section.items.some((other) => other.parent === family && other.id === editTab)
-                        if (item.parent && !familyOpen && !settingsSearch.trim()) return null
-                        const count = item.countKey ? settingsCounts[item.countKey] : undefined
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`settings-layout__nav-btn${
-                              editTab === item.id ? ' is-active' : ''
-                            }${issueCount ? ' has-issues' : ''}${item.parent ? ' settings-layout__nav-btn--child' : ''}`}
-                            onClick={() => openSettingsTab(item.id)}
-                            title={item.description}
-                          >
-                            <span className="settings-layout__nav-btn-main">
-                              <UiIcon name={item.icon} className="settings-layout__nav-btn-icon" />
-                              <span>{item.label}</span>
-                            </span>
-                            {issueCount ? (
-                              <span className="settings-layout__nav-badge">{issueCount}</span>
-                            ) : count !== undefined ? (
-                              <span className="settings-layout__nav-count">{count}</span>
-                            ) : null}
-                          </button>
-                        )
-                      })}
-                    </div>
+                  <div className="settings__group" key={section.id}>
+                    <h2>{section.label}</h2>
+                    {section.items.map((item) => {
+                      const issueCount = settingsIssueCounts[item.id] ?? 0
+                      // Sub-pages (categories, formatting) appear under their
+                      // parent only while that family is open, or when searching.
+                      const family = item.parent ?? item.id
+                      const familyOpen =
+                        editTab === family ||
+                        section.items.some((other) => other.parent === family && other.id === editTab)
+                      if (item.parent && !familyOpen && !settingsSearch.trim()) return null
+                      const count = item.countKey ? settingsCounts[item.countKey] : undefined
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`settings__item${editTab === item.id ? ' is-active' : ''}${item.parent ? ' is-child' : ''}`}
+                          aria-current={editTab === item.id ? 'page' : undefined}
+                          onClick={() => openSettingsTab(item.id)}
+                          title={item.description}
+                        >
+                          <span>{item.label}</span>
+                          {issueCount ? (
+                            <small className="is-issue" title={`${issueCount} à compléter`}>{issueCount} à compléter</small>
+                          ) : count !== undefined ? (
+                            <small>{count}</small>
+                          ) : null}
+                        </button>
+                      )
+                    })}
                   </div>
                 ))}
-                {!filteredSettingsNavigation.length ? (
-                  <div className="settings-layout__nav-empty">Aucun réglage trouvé.</div>
-                ) : null}
-                </div>
-              </aside>
+                {!filteredSettingsNavigation.length ? <p className="settings__none">Aucun réglage trouvé.</p> : null}
+              </nav>
+              <button type="button" className="settings__version" title="Mise à jour" onClick={() => openSettingsTab('updates')}>
+                Agentor {APP_VERSION_LABEL}
+              </button>
+            </aside>
 
-              <div className="settings-layout__content">
-                  <div className="settings-layout__content-header">
-                    <div className="settings-layout__content-title-group">
-                    <div className="settings-layout__eyebrow">{activeSettingsTab.sectionLabel}</div>
-                    <div className="settings-layout__content-title">
-                      <UiIcon
-                        name={activeSettingsTab.icon}
-                        className="settings-layout__content-title-icon"
-                      />
-                      <span>{activeSettingsTab.label}</span>
-                    </div>
-                    <div className="settings-layout__content-subtitle">
-                      {activeSettingsTab.description}
-                    </div>
-                  </div>
-                  {editTab === 'tags' ? (
-                    <div className="tag-examples-inline tag-examples-inline--header">
-                      {tokenReferenceItems.map((item) => (
-                        <article className="tag-example-chip" key={item.token}>
-                          <span className="tag-example-chip__label">{item.title}</span>
-                          <span
-                            className="tag-example-chip__token settings-token-preview"
-                            dangerouslySetInnerHTML={{ __html: highlightText(item.token) }}
-                          />
-                        </article>
-                      ))}
-                    </div>
-                  ) : null}
-                  {relatedSettingsTabs.length ? (
-                    <div className="settings-layout__related" aria-label="Réglages associés">
-                      <span>Associés</span>
-                      {relatedSettingsTabs.map((tab) => (
-                        <button key={tab.id} type="button" onClick={() => openSettingsTab(tab.id)}>
-                          <UiIcon name={tab.icon} />
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-                <div className="settings-layout__content-body">
+            <div className="settings__main">
+              <header className="settings__head">
+                <h2>{settingsTabTitle}</h2>
+                <button type="button" className="settings__close" title="Fermer" aria-label="Fermer les paramètres" onClick={() => setEditOpen(false)}>
+                  <UiIcon name="close" weight="bold" />
+                </button>
+              </header>
+              <div className="settings__body" key={editTab}>
             {editTab === 'categories' ? (
               <SnippetCategoriesSettings
                 categoryDraft={categoryDraft} categoryDraftIssues={categoryDraftIssues}
@@ -5573,9 +4753,7 @@ function App() {
 
             {editTab === 'preferences' ? (
               <PreferencesSettings
-                clearAllArmed={clearAllArmed} editorLineHeight={editorLineHeight} exportFont={exportFont}
-                exportFontSize={exportFontSize} handleClearData={handleClearData}
-                separateWindows={data.settings.separateWindows !== false}
+                editorLineHeight={editorLineHeight} exportFont={exportFont} exportFontSize={exportFontSize}
                 renderSettingsSlider={renderSettingsSlider} textScale={textScale}
                 updateSettings={updateSettings} zoomValue={zoomValue}
               />
@@ -5583,10 +4761,22 @@ function App() {
 
             {editTab === 'dashboardPortal' ? (
               <ProceduresSettings
+                addCustomerPortalCodeLine={addCustomerPortalCodeLine} customerPortalCodes={customerPortalCodes}
                 handleAddPortalProcedure={handleAddPortalProcedure}
-                renderPortalCodeEditorSettings={renderPortalCodeEditorSettings}
+                handleRemovePortalProcedure={handleRemovePortalProcedure}
+                handleReorderPortalProcedures={handleReorderPortalProcedures}
+                hideCustomerPortalCodeLineModule={hideCustomerPortalCodeLineModule}
+                normalizedProcedureMailtos={normalizedProcedureMailtos}
+                portalProcedureVersionMode={portalProcedureVersionMode}
+                portalVisibleLineModules={portalVisibleLineModules}
+                removeCustomerPortalCodeLine={removeCustomerPortalCodeLine}
                 selectedPortalProcedureId={selectedPortalProcedureId}
-                setPortalProcedureEditorOpen={setPortalProcedureEditorOpen}
+                setPortalProcedureVersionMode={setPortalProcedureVersionMode}
+                setSelectedPortalProcedureId={setSelectedPortalProcedureId}
+                showCustomerPortalCodeLineModule={showCustomerPortalCodeLineModule}
+                updateCustomerPortalCodeLineItem={updateCustomerPortalCodeLineItem}
+                updateCustomerPortalCodeLineMailto={updateCustomerPortalCodeLineMailto}
+                updateCustomerPortalProcedure={updateCustomerPortalProcedure}
               />
             ) : null}
 
@@ -5627,8 +4817,8 @@ function App() {
               <OverviewSettings
                 data={data} handleExportHistory={handleExportHistory} handleExportJson={handleExportJson}
                 handleImportClick={handleImportClick} historyLimit={historyLimit} historyOnCopy={historyOnCopy}
-                openSettingsTab={openSettingsTab} renderSettingsSlider={renderSettingsSlider}
-                settingsCounts={settingsCounts} updateSettings={updateSettings}
+                clearAllArmed={clearAllArmed} handleClearData={handleClearData}
+                renderSettingsSlider={renderSettingsSlider} updateSettings={updateSettings}
               />
             ) : null}
 
@@ -5646,7 +4836,6 @@ function App() {
               </div>
             </div>
           </div>
-        </div>
         </div>
       ) : null}
 

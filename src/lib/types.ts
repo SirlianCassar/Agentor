@@ -202,8 +202,13 @@ export interface ProductCatalogItem {
   spareParts: SparePart[]
 }
 
+// Entries of the Notes dashboard (the former News).
+export type DashboardNoteKind = 'note' | 'link' | 'copy'
+
 export interface DashboardNewsItem {
   id: string
+  // A note without it; the content of a link is its address.
+  kind?: DashboardNoteKind
   date: string
   title: string
   content: string
@@ -259,8 +264,6 @@ export interface AppSettings {
   productAliases?: Array<{ id: string; crm: string; alias: string }>
   // The launcher's references open in the contextual panel.
   referencesInPanel?: boolean
-  // Dashboards, Troubleshotgun and the call open in their own window. On by default.
-  separateWindows?: boolean
   // Case values kept from what Agentor Bridge sends, by field (see caseContext.ts).
   caseImport?: Partial<Record<string, boolean>>
   // Which `***` of a CRM template family takes which value, by family key

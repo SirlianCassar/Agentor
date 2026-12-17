@@ -1,10 +1,11 @@
-// Settings › News shown in the dashboard.
+// Settings › Notes: the notes, links and texts of the Notes dashboard.
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
 import { formatDashboardNewsDate } from '../../lib/formatting'
+import { linkHost, noteTitle } from '../../lib/notes'
 import { getDashboardNewsIssues, type SettingsValidationScope } from '../../lib/settingsValidation'
-import type { DashboardNewsItem } from '../../lib/types'
+import type { DashboardNewsItem, DashboardNoteKind } from '../../lib/types'
 
 export interface NewsSettingsProps {
   clearSettingsValidationTouched: (scope: SettingsValidationScope) => void
@@ -25,6 +26,9 @@ export interface NewsSettingsProps {
   setSelectedDashboardNewsId: Dispatch<SetStateAction<string | null>>
 }
 
+const kindLabels: Record<DashboardNoteKind, string> = { note: 'Note', link: 'Lien', copy: 'Texte à copier' }
+const contentLabels: Record<DashboardNoteKind, string> = { note: 'Contenu', link: 'Adresse', copy: 'Texte copié au clic' }
+
 export function NewsSettings({
   clearSettingsValidationTouched,
   dashboardNewsContentRef,
@@ -43,13 +47,11 @@ export function NewsSettings({
   setDashboardNewsDraft,
   setSelectedDashboardNewsId,
 }: NewsSettingsProps) {
+  const kind = dashboardNewsDraft.kind ?? 'note'
   return (
     <div className="modal__grid">
       <div className="list-card">
         <div className="list-card__header list-card__header--wrap">
-          <div className="list-card__title-group">
-            <div className="list-card__title">Liste</div>
-          </div>
         </div>
         <div className="list-card__body">
           {dashboardNewsSorted.length ? (
@@ -81,9 +83,9 @@ export function NewsSettings({
                       <MoveIcon />
                     </button>
                     <div className="list-item__content">
-                      <div className="list-item__title">{item.title || 'Sans titre'}</div>
+                      <div className="list-item__title">{noteTitle(item)}</div>
                       <div className="list-item__meta">
-                        {formatDashboardNewsDate(item.date)}
+                        {item.kind === 'link' ? linkHost(item.content) : item.kind === 'copy' ? kindLabels.copy : formatDashboardNewsDate(item.date)}
                       </div>
                       {renderIssueBadge(issues)}
                     </div>
@@ -105,16 +107,13 @@ export function NewsSettings({
               }}
             />
           ) : (
-            <div className="empty-state">Aucune news configurée.</div>
+            <div className="empty-state">Aucune note.</div>
           )}
         </div>
       </div>
 
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title-group">
-            <div className="list-card__title">Détails</div>
-          </div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small btn--with-icon"
@@ -141,50 +140,65 @@ export function NewsSettings({
         <div className="list-card__body">
           {isDashboardNewsSelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez une news ou créez-en une avec Nouveau.
+              Choisis une note, ou crée-en une.
             </div>
           ) : (
             <div className="form">
               {renderValidationIssues('dashboardNews', dashboardNewsDraftIssues)}
-              <input
-                className="input"
-                type="date"
-                value={dashboardNewsDraft.date}
-                onChange={(event) =>
-                  setDashboardNewsDraft((prev) => ({
-                    ...prev,
-                    date: event.target.value,
-                  }))
-                }
-              />
-              <input
-                className="input"
-                placeholder="Titre de l'actualité"
-                value={dashboardNewsDraft.title}
-                onChange={(event) =>
-                  setDashboardNewsDraft((prev) => ({
-                    ...prev,
-                    title: event.target.value,
-                  }))
-                }
-              />
-              <div className="news-color-toolbar" aria-label="Couleurs news">
-                {(['1', '2', '3'] as const).map((colorId) => (
+              <div className="content-mode-tabs" role="group" aria-label="Type">
+                {(Object.keys(kindLabels) as DashboardNoteKind[]).map((option) => (
                   <button
-                    key={colorId}
-                    className={`token-btn news-color-btn news-color-btn--${colorId}`}
+                    key={option}
                     type="button"
-                    title={`Insérer couleur ${colorId}`}
-                    onClick={() => insertDashboardNewsColorTag(colorId)}
+                    className={`content-mode-tab${kind === option ? ' is-active' : ''}`}
+                    aria-pressed={kind === option}
+                    onClick={() => setDashboardNewsDraft((prev) => ({ ...prev, kind: option }))}
                   >
-                    {colorId}
+                    {kindLabels[option]}
                   </button>
                 ))}
               </div>
+              <label className="workflow-step-label" htmlFor="note-title">Titre</label>
+              <input
+                id="note-title"
+                className="input"
+                placeholder="Facultatif"
+                value={dashboardNewsDraft.title}
+                onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, title: event.target.value }))}
+              />
+              {kind === 'note' ? (
+                <>
+                  <label className="workflow-step-label" htmlFor="note-date">Date</label>
+                  <input
+                    id="note-date"
+                    className="input"
+                    type="date"
+                    value={dashboardNewsDraft.date}
+                    onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, date: event.target.value }))}
+                  />
+                </>
+              ) : null}
+              <label className="workflow-step-label" htmlFor="note-content">{contentLabels[kind]}</label>
+              {kind === 'note' ? (
+                <div className="news-color-toolbar" role="group" aria-label="Couleur du texte choisi">
+                  {(['1', '2', '3'] as const).map((colorId) => (
+                    <button
+                      key={colorId}
+                      className={`token-btn news-color-btn news-color-btn--${colorId}`}
+                      type="button"
+                      title="Colorer le texte choisi"
+                      onClick={() => insertDashboardNewsColorTag(colorId)}
+                    >
+                      A
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <textarea
                 ref={dashboardNewsContentRef}
-                className="textarea textarea--tall textarea--dashboard-news"
-                placeholder="Contenu. Couleurs disponibles : (1*TEXTE*1), (2*TEXTE*2), (3*TEXTE*3)."
+                id="note-content"
+                className={`textarea${kind === 'link' ? '' : ' textarea--tall'}`}
+                placeholder={kind === 'link' ? 'https://' : ''}
                 value={dashboardNewsDraft.content}
                 onChange={(event) =>
                   setDashboardNewsDraft((prev) => ({

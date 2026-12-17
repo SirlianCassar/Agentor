@@ -1,6 +1,6 @@
 // Ascii Wall: decorations to copy.
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import { ButtonIcon, DeleteIcon } from '../../components/AppIcons'
+import { UiIcon } from '../../components/UiIcon'
 import type { DashboardDecorationItem } from '../../lib/types'
 
 export interface DecorationsPanelProps {
@@ -15,7 +15,6 @@ export interface DecorationsPanelProps {
   handleCopyDashboardDecoration: (item: DashboardDecorationItem) => Promise<void>
   openDashboardDecorationComposer: () => void
   setDashboardDecorationDraft: Dispatch<SetStateAction<string>>
-  title: string
 }
 
 export function DecorationsPanel({
@@ -30,75 +29,61 @@ export function DecorationsPanel({
   handleCopyDashboardDecoration,
   openDashboardDecorationComposer,
   setDashboardDecorationDraft,
-  title,
 }: DecorationsPanelProps) {
   return (
-    <article className="workspace-dashboard__panel workspace-dashboard__panel--decorations">
-      <div className="workspace-dashboard__panel-title">
-        <span>{title}</span>
-        <button
-          type="button"
-          className="btn btn--ghost btn--small btn--with-icon"
-          onClick={openDashboardDecorationComposer}
-        >
-          <ButtonIcon name="add" />
-          Ajouter
+    <div className="tool">
+      <div className="tool__bar">
+        <button type="button" className="tool-btn" onClick={openDashboardDecorationComposer}>
+          <UiIcon name="add" weight="bold" />
+          Décor
         </button>
       </div>
       {dashboardDecorationComposerOpen ? (
-        <div className="dashboard-decoration-composer">
+        <div className="tool-form">
           <textarea
             ref={dashboardDecorationDraftRef}
-            className="textarea dashboard-decoration-composer__input"
+            className="tool-input ascii-input"
             value={dashboardDecorationDraft}
             onChange={(event) => setDashboardDecorationDraft(event.target.value)}
-            placeholder="ASCII à copier rapidement"
-            rows={2}
+            placeholder="Colle ton ASCII ici"
+            rows={4}
           />
-          <div className="dashboard-decoration-composer__actions">
-            <button
-              type="button"
-              className="btn btn--ghost btn--small"
-              onClick={closeDashboardDecorationComposer}
-            >
+          <div className="tool-form__actions">
+            <button type="button" className="tool-btn" onClick={closeDashboardDecorationComposer}>
               Annuler
             </button>
-            <button type="button" className="btn btn--small" onClick={addDashboardDecoration}>
-              Ajouter
+            <button type="button" className="tool-btn tool-btn--main" onClick={addDashboardDecoration}>
+              Enregistrer
             </button>
           </div>
         </div>
       ) : null}
-      <div className="dashboard-decorations">
-        {dashboardDecorations.length ? (
-          dashboardDecorations.map((item) => (
-            <div className="dashboard-decoration-item" key={item.id}>
-              <button
-                type="button"
-                className="icon-btn-sm danger dashboard-decoration-item__delete"
-                title="Supprimer"
-                onClick={() => deleteDashboardDecoration(item.id)}
-              >
-                <DeleteIcon />
-              </button>
-              <pre className="dashboard-decoration-item__preview">
-                {item.content.trimEnd() || ' '}
-              </pre>
-              <button
-                type="button"
-                className={`btn btn--small dashboard-decoration-item__copy${
-                  dashboardDecorationCopiedId === item.id ? ' is-success' : ''
-                }`}
-                onClick={() => void handleCopyDashboardDecoration(item)}
-              >
-                {dashboardDecorationCopiedId === item.id ? 'Copié' : 'Copier'}
-              </button>
-            </div>
-          ))
-        ) : (
-          <div className="dashboard-empty">Aucun décor configuré.</div>
-        )}
-      </div>
-    </article>
+      {dashboardDecorations.length ? (
+        <div className="ascii-wall">
+          {dashboardDecorations.map((item) => {
+            const copied = dashboardDecorationCopiedId === item.id
+            return (
+              <div className={`ascii-tile${copied ? ' is-copied' : ''}`} key={item.id}>
+                <button type="button" className="ascii-tile__main" title="Copier" onClick={() => void handleCopyDashboardDecoration(item)}>
+                  <pre>{item.content.trimEnd() || ' '}</pre>
+                  {copied ? <span className="ascii-tile__copied">Copié</span> : null}
+                </button>
+                <button
+                  type="button"
+                  className="tool-icon-btn tool-icon-btn--danger"
+                  title="Supprimer"
+                  aria-label="Supprimer ce décor"
+                  onClick={() => deleteDashboardDecoration(item.id)}
+                >
+                  <UiIcon name="delete" weight="regular" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="tool-empty">Aucun décor. Ajoute un ASCII pour le copier d’un clic.</p>
+      )}
+    </div>
   )
 }

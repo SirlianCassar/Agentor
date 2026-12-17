@@ -1,0 +1,1077 @@
+/* Main window: case bar, three columns, tools under the mail. Loaded last, it
+   also sets the finish of the interface (thin outlines, light radius). */
+
+:root {
+  --case-bar-height: 88px;
+  --grid-line: rgba(255, 255, 255, 0.009);
+  --grid-line-strong: rgba(255, 255, 255, 0.022);
+}
+
+/* ── Case bar ─────────────────────────────────────────────────────────── */
+
+.case-bar {
+  display: flex;
+  flex-direction: column;
+  height: var(--case-bar-height);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+  font-size: calc(12px * var(--text-scale));
+}
+
+.app-shell--with-case-bar {
+  height: calc(100% - var(--case-bar-height));
+}
+
+.case-bar button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.case-bar button:disabled {
+  cursor: default;
+}
+
+.case-bar .ui-icon {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  min-height: 15px;
+  color: inherit;
+}
+
+.case-bar__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  height: 44px;
+  padding: 0 10px;
+}
+
+.case-bar__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.case-bar__pinned {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.case-bar__pinned::-webkit-scrollbar {
+  display: none;
+}
+
+.case-tab {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.case-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.case-tab.is-active {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+}
+
+.case-tab__main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 190px;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.case-tab__source {
+  color: var(--muted);
+  font-size: calc(11px * var(--text-scale));
+}
+
+.case-tab__label {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-tab__dot {
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.case-bar .case-tab__icon {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  min-height: 12px;
+  opacity: 0.55;
+}
+
+.case-tab__pin,
+.case-tab__unpin,
+.case-tab__history {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted);
+}
+
+.case-tab__pin {
+  margin-right: 3px;
+}
+
+.case-tab__unpin {
+  margin-right: 3px;
+  opacity: 0;
+}
+
+.case-tab:hover .case-tab__unpin,
+.case-tab.is-active .case-tab__unpin,
+.case-tab__unpin:focus-visible {
+  opacity: 1;
+}
+
+.case-bar .case-tab__history .ui-icon,
+.case-bar .case-tab__unpin .ui-icon {
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  min-height: 11px;
+}
+
+.case-tab__pin:hover:not(:disabled),
+.case-tab__unpin:hover,
+.case-tab__history:hover,
+.case-tab__history.is-open {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+/* The main tab follows the CRM: a thin line separates it from the pinned ones. */
+.case-tab--main {
+  margin-right: 5px;
+}
+
+.case-tab--main::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: -5px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--border-hover);
+}
+
+.case-history,
+.case-remind__menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.case-history {
+  left: 0;
+  min-width: 260px;
+}
+
+.case-history__item,
+.case-remind__menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.case-history__item:hover,
+.case-remind__menu button:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.case-history__item.is-current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.case-history__label {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-history__detail {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.92em;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-bar__add,
+.case-bar__settings,
+.quick-link-btn {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.case-bar__add {
+  color: var(--muted);
+}
+
+.case-bar__add:hover:not(:disabled),
+.case-bar__settings:hover,
+.quick-link-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.case-bar__add:disabled {
+  opacity: 0.4;
+}
+
+/* Violet buttons without text: the call, Troubleshotgun. */
+.accent-btn {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.accent-btn:hover {
+  background: var(--accent-hover);
+}
+
+.accent-btn.is-open {
+  box-shadow: 0 0 0 2px var(--bg-secondary), 0 0 0 3px #a66bf5;
+}
+
+.accent-btn .ui-icon,
+.case-bar .accent-btn .ui-icon {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+}
+
+.case-bar__call {
+  width: 52px;
+  height: 32px;
+}
+
+.case-bar__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.case-bar__links {
+  display: flex;
+  gap: 2px;
+  margin-right: 6px;
+}
+
+.quick-link-btn img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+.quick-link__letter {
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+
+.quick-link-btn.is-empty {
+  color: var(--muted);
+}
+
+.case-bar__bridge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.case-bar__bridge:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.case-bar__bridge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5605c;
+}
+
+.case-bar__bridge.is-ok .case-bar__bridge-dot {
+  background: #4cc38a;
+}
+
+/* Second row: the active case. */
+.case-bar__case {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 43px;
+  min-width: 0;
+  padding: 0 10px 0 var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--panel-strong);
+}
+
+.case-bar__number {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.case-bar .case-bar__number {
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 650;
+}
+
+.case-bar__chips {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.case-chip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 48px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  touch-action: none;
+}
+
+.case-chip__label {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.case-chip__value {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-chip--conflict .case-chip__value {
+  color: var(--state-check);
+}
+
+.case-chip--missing .case-chip__value {
+  color: var(--muted-light);
+}
+
+.case-bar__number:hover,
+.case-chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.case-bar__number.is-copied,
+.case-chip.is-copied .case-chip__value {
+  color: var(--state-confirmed);
+}
+
+.case-bar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.case-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.case-action--icon {
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+}
+
+.case-action:hover:not(:disabled),
+.case-action.is-open {
+  border-color: var(--border-hover);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.case-action.is-copied {
+  border-color: color-mix(in srgb, var(--state-confirmed) 50%, transparent);
+  color: var(--state-confirmed);
+}
+
+.case-action:disabled {
+  opacity: 0.45;
+}
+
+.case-remind {
+  position: relative;
+}
+
+.case-remind__menu {
+  right: 0;
+  min-width: 150px;
+}
+
+.case-remind__menu > span {
+  padding: 4px 10px 6px;
+  color: var(--muted);
+}
+
+.case-bar__empty {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Dragging a value of the case onto a tag ──────────────────────────── */
+
+.field-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  max-width: 280px;
+  overflow: hidden;
+  padding: 5px 10px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  background: var(--panel-hover);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  font-size: calc(12px * var(--text-scale));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The preview in the text is enough once the pointer is on a tag. */
+.field-drag-ghost.is-over-tag {
+  opacity: 0;
+}
+
+.is-dragging-field,
+.is-dragging-field *,
+.is-dragging-tool,
+.is-dragging-tool * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.is-dragging-field .app-shell .editor__highlight .token-wrap--tag {
+  border-radius: 3px;
+  outline: 1px dashed rgba(255, 142, 138, 0.6);
+  outline-offset: 1px;
+}
+
+.is-dragging-field .app-shell .editor__highlight .token-wrap--tag.is-drop-preview {
+  border-color: transparent !important;
+  outline: 1px solid #a9e8b6;
+  background: rgba(169, 232, 182, 0.18) !important;
+  color: #c9f3d2 !important;
+}
+
+/* ── Columns: one frame per zone, nothing framed inside it ────────────── */
+
+.app-shell.app-shell--with-case-bar {
+  gap: 8px !important;
+  padding: 8px;
+  background: var(--bg);
+}
+
+.app-shell > .workspace,
+.app-shell > .right-sidebar {
+  gap: 8px !important;
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+
+.app-shell > .sidebar,
+.app-shell .composer,
+.app-shell .note-panel-workspace,
+.app-shell .task-builder,
+.tools-drawer {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-strong) !important;
+  box-shadow: none;
+}
+
+.app-shell > .sidebar {
+  padding: 10px;
+}
+
+.app-shell .composer,
+.app-shell .note-panel-workspace,
+.app-shell .task-builder {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The list of the task search opens over the editor. */
+.app-shell .task-builder {
+  overflow: visible;
+}
+
+.app-shell .section-label,
+.app-shell .library__heading {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app-shell .note-panel-workspace__header,
+.app-shell .task-builder__header {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+}
+
+/* Editors go edge to edge inside their zone, on the grid. */
+.app-shell .editor.editor--email,
+.app-shell .editor.task-editor {
+  border: 0 !important;
+  border-radius: 0;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-shell .task-editor-wrapper,
+.app-shell .note-editor-wrapper {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+.app-shell .composer-actions,
+.app-shell .task-actions {
+  flex: 0 0 auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+.app-shell .task-builder__search {
+  margin: 0;
+  padding: 0 10px 10px;
+}
+
+.workspace-search {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin: 0;
+}
+
+.workspace-search .section-search--mail {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.app-shell .section-search input {
+  height: 34px;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-strong);
+  font-size: calc(12.5px * var(--text-scale));
+}
+
+.app-shell .task-builder__search .section-search input {
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.app-shell .section-search input:focus {
+  border-color: var(--border-active);
+  box-shadow: none;
+}
+
+.app-shell .section-search__results {
+  border-color: var(--border-hover);
+  border-radius: var(--radius-md);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+
+.app-shell button.primary.copy-btn:not(.is-success):not(.has-tag-warning) {
+  border-color: transparent !important;
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+
+.app-shell button.primary.copy-btn:not(.is-success):not(.has-tag-warning):hover {
+  background: var(--accent-hover) !important;
+}
+
+.app-shell button.primary.copy-btn,
+.app-shell .composer-actions button.ghost,
+.app-shell .task-actions button.ghost {
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+/* Red while tags are left to fill, as before, without the glow. */
+.app-shell button.primary.copy-btn.has-tag-warning:not(.is-success) {
+  border-color: transparent !important;
+  background: #d9534f !important;
+  box-shadow: none !important;
+}
+
+.app-shell button.primary.copy-btn.has-tag-warning:not(.is-success):hover {
+  background: #e2625e !important;
+}
+
+.app-shell .composer-insert-mode {
+  margin-right: 8px;
+  font-weight: 500;
+}
+
+/* ── Snippets ─────────────────────────────────────────────────────────── */
+
+.library__group {
+  margin: 0 0 10px;
+}
+
+.library__category {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 4px;
+  color: var(--text);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+}
+
+.library__category::before,
+.library__category::after {
+  content: '';
+  flex: 1 1 0;
+  min-width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--item-color, var(--border-hover));
+}
+
+.library__category span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-item.library-item--snippet {
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.library-item--tinted {
+  background: color-mix(in srgb, var(--item-color) 10%, var(--panel-strong));
+}
+
+.library-item--tinted:hover,
+.library-item--tinted.is-active {
+  background: color-mix(in srgb, var(--item-color) 19%, var(--panel-strong));
+}
+
+.library-item--tinted .library-item__dot {
+  border-radius: 2px;
+}
+
+/* ── Notes ────────────────────────────────────────────────────────────── */
+
+/* Grid behind the mail, the tasks, the note and the call: barely there. */
+.editor.editor--email::before,
+.editor.task-editor::before,
+.editor.call__editor::before,
+.note-editor-wrapper::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px);
+  background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
+  mask-image: radial-gradient(ellipse at center, #000 18%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.18) 82%, transparent 100%);
+}
+
+.app-shell .note-panel-workspace textarea,
+.app-shell .note-panel-workspace textarea:focus {
+  position: relative;
+  padding: 10px 46px 12px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.app-shell .note-clear-btn {
+  right: 10px;
+  bottom: 10px;
+  border-color: transparent;
+  background: var(--panel-hover);
+  opacity: 1;
+}
+
+.app-shell .note-clear-btn:hover:not(:disabled) {
+  background: rgba(229, 96, 92, 0.22);
+  transform: none;
+}
+
+.app-shell .note-clear-btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ── Tools under the mail ─────────────────────────────────────────────── */
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell > .workspace > .workspace-content {
+  margin: 0;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.tools-drawer {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  font-size: calc(12px * var(--text-scale));
+}
+
+/* Raised: the column is split in two equal halves. */
+.tools-drawer.is-raised {
+  flex: 1 1 0;
+}
+
+.tools-drawer__bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 38px;
+  padding: 0 4px;
+}
+
+.is-raised > .tools-drawer__bar {
+  border-bottom: 1px solid var(--border);
+}
+
+.tools-drawer__tabs {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tools-drawer__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tools-tab {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.tools-tab:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.tools-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+/* Open in its own window. */
+.tools-tab.is-detached {
+  color: var(--muted);
+}
+
+.tools-tab .ui-icon {
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  min-height: 11px;
+  color: inherit;
+}
+
+.tools-tab__alert {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5605c;
+}
+
+.tool-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  padding: 5px 11px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  background: var(--panel-hover);
+  color: var(--text-secondary);
+  font-size: calc(12px * var(--text-scale));
+  pointer-events: none;
+}
+
+/* Far enough from the bar: letting go opens the window. */
+.tool-drag-ghost.is-out {
+  padding: 5px 60px 46px 11px;
+  border-color: var(--border-active);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+}
+
+/* The top edge of the drawer sets its height. */
+.tools-drawer__resize {
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  right: 0;
+  left: 0;
+  height: 9px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.tools-drawer__resize::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.tools-drawer__resize:hover::after,
+.tools-drawer__resize:active::after {
+  background: var(--border-active);
+}
+
+.tools-drawer__toggle {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  margin-left: 6px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.tools-drawer__toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.tools-drawer__toggle .ui-icon {
+  width: 14px;
+  height: 14px;
+  transform: rotate(180deg);
+}
+
+.is-raised .tools-drawer__toggle .ui-icon {
+  transform: none;
+}
+
+.tools-drawer__body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 1100 px is the narrowest window: the three columns stay side by side. */
+@media (max-width: 1180px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app-shell.app-shell--with-case-bar {
+    flex-direction: row;
+    height: calc(100% - var(--case-bar-height));
+    min-height: 0;
+    padding: 8px !important;
+    overflow: hidden;
+  }
+
+  .app-shell--with-case-bar > .sidebar {
+    flex: 0 0 236px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .app-shell--with-case-bar > .workspace {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .app-shell--with-case-bar > .right-sidebar {
+    flex: 0 0 290px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+  }
+}

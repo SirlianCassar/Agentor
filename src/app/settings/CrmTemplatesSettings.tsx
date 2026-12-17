@@ -51,9 +51,6 @@ export function CrmTemplatesSettings({ templates, setToast, defaultBrand, update
     return (
       <div className="settings-page settings-page--narrow">
         <section className="list-card">
-          <div className="list-card__header">
-            <div className="list-card__title">Modèles du CRM</div>
-          </div>
           <div className="list-card__body">
             <p className="settings-option__desc">
               Aucun index pour le moment. Agentor le demande à Agentor Bridge au prochain dossier ouvert dans le CRM :
@@ -63,11 +60,11 @@ export function CrmTemplatesSettings({ templates, setToast, defaultBrand, update
             {onHarvest ? (
               <button
                 type="button"
-                className="btn btn--ghost btn--small"
+                className="btn btn--small"
                 title="Demande les titres tout de suite à l’onglet CRM ouvert."
                 onClick={onHarvest}
               >
-                Moissonner maintenant
+                Récupérer maintenant
               </button>
             ) : null}
           </div>
@@ -116,20 +113,20 @@ export function CrmTemplatesSettings({ templates, setToast, defaultBrand, update
             {onHarvest ? (
               <button
                 type="button"
-                className="btn btn--ghost btn--small"
+                className="btn btn--small"
                 title="Relit les titres tout de suite dans l’onglet CRM ouvert."
                 onClick={onHarvest}
               >
-                Moissonner
+                Actualiser
               </button>
             ) : null}
             <button
               type="button"
-              className="btn btn--ghost btn--small"
+              className="btn btn--small"
               title="L’index est redemandé au prochain dossier ouvert dans le CRM."
               onClick={() => {
                 void clear()
-                setToast('Index oublié. Il sera remoissonné au prochain dossier.')
+                setToast('Index oublié. Il sera récupéré au prochain dossier.')
               }}
             >
               Oublier
@@ -138,7 +135,7 @@ export function CrmTemplatesSettings({ templates, setToast, defaultBrand, update
         </div>
         <div className="list-card__body">
           <p className="settings-option__desc">
-            Moissonné le {formatDate(state.fetchedAt)} sur {state.org || '—'}. Les titres seuls sont gardés ; les corps
+            Récupéré le {formatDate(state.fetchedAt)} sur {state.org || '—'}. Les titres seuls sont gardés ; les corps
             restent dans le CRM, qui les fusionne avec le dossier au moment de les utiliser.
           </p>
           <input

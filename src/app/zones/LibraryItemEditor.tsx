@@ -68,7 +68,7 @@ export function LibraryItemEditor({
         <TextEditor value={draftContent} onChange={setDraftContent} className="library-editor__text" placeholder="Texte" />
       </div>
       {translationCount ? (
-        <p className="context-panel__note">
+        <p className="panel-note">
           Langue principale seulement : {translationCount} traduction{translationCount > 1 ? 's' : ''} à revoir dans
           Paramètres si besoin.
         </p>

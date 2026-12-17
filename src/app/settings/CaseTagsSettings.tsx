@@ -9,6 +9,7 @@ import {
   normalizeCaseTag,
 } from '../../context/caseTags'
 import type { AppData, AppSettings } from '../../lib/types'
+import { SettingToggle } from './settingRows'
 
 export interface CaseTagsSettingsProps {
   activeCase: CaseContext | null
@@ -31,30 +32,12 @@ export function CaseTagsSettings({
   const shownKeys = CASE_TAG_KEYS.filter((key) => (key === 'lastTask' ? imports.lastTask : isFieldImported(imports, key)))
   return (
     <div className="settings-page settings-page--narrow">
-      <section className="list-card list-card--form">
-        <div className="list-card__body">
-          <div className="settings-block">
-            <div className="settings-option">
-              <div className="settings-option__info">
-                <div className="settings-option__title">Remplissage automatique</div>
-                <div className="settings-option__desc">
-                  Les tags du mail, de la task et des snippets sont remplis avec le dossier de l’onglet, au chargement et dès que ses informations arrivent. Un tag sans valeur reste visible.
-                </div>
-              </div>
-              <label className="settings-toggle" aria-label="Remplissage automatique">
-              <input
-                type="checkbox"
-                checked={caseAutoFill}
-                onChange={(event) => updateSettings({ caseAutoFill: event.target.checked })}
-              />
-              <span className="settings-toggle__track">
-                <span className="settings-toggle__thumb" />
-              </span>
-            </label>
-            </div>
-          </div>
-        </div>
-      </section>
+      <SettingToggle
+        label="Remplir les tags avec le dossier"
+        description="Dans le mail, la tâche et les snippets, dès que les informations du dossier arrivent. Un tag sans valeur reste visible."
+        checked={caseAutoFill}
+        onChange={(checked) => updateSettings({ caseAutoFill: checked })}
+      />
       <section className="list-card list-card--form">
         <div className="list-card__header">
           <div className="list-card__title">Tag de chaque information</div>

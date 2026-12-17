@@ -28,13 +28,7 @@ export function CallTemplateSettings({
       <div className="list-card list-card--form">
         <div className="list-card__body">
           <div className="settings-block">
-            <button
-              className="btn btn--ghost btn--small btn--with-icon"
-              type="button"
-              onClick={() => updateCallTemplate(PHONE_CALL_TEMPLATE)}
-            >
-              Réinitialiser
-            </button>
+            <div className="call-template__bar">
             <div className="token-buttons">
               <button
                 type="button"
@@ -60,6 +54,14 @@ export function CallTemplateSettings({
               >
                 A
               </button>
+            </div>
+            <button
+              className="btn btn--ghost btn--small btn--with-icon"
+              type="button"
+              onClick={() => updateCallTemplate(PHONE_CALL_TEMPLATE)}
+            >
+              Réinitialiser
+            </button>
             </div>
             <textarea
               className="textarea textarea--tall textarea--call-template"

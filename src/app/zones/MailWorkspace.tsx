@@ -1,11 +1,9 @@
-// Centre column: Troubleshotgun and call buttons, quick links, mail editor,
-// dashboard launcher.
+// Centre column: search over the mail templates, mail editor, then the tools.
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
 import { DeleteIcon } from '../../components/AppIcons'
-import { TextEditor, type TextEditorHandle } from '../../components/TextEditor'
 import { UiIcon } from '../../components/UiIcon'
+import { TextEditor, type TextEditorHandle } from '../../components/TextEditor'
 import type { AppData, InsertMode } from '../../lib/types'
-import { dashboardWindowOptions } from '../appShared'
 
 export interface MailWorkspaceProps {
   clearArmed: boolean
@@ -19,17 +17,16 @@ export interface MailWorkspaceProps {
   handleCopyEmail: () => Promise<void>
   mailInsertMode: InsertMode
   mailInsertModeLabel: 'À la ligne' | 'Au curseur'
-  openCallModal: () => void
-  openLink: (url: string) => void
-  openTroubleshootgun: () => void
-  renderDashboardWindowButton: (option: (typeof dashboardWindowOptions)[number]) => JSX.Element
-  resolvedQuickLinks: { url: string; id: string; label: string; icon: string; defaultUrl: string; }[]
   setEmailClearPulse: Dispatch<SetStateAction<boolean>>
   setEmailCopyPulse: Dispatch<SetStateAction<boolean>>
   triggerPulse: (setPulse: (value: boolean) => void) => void
   updateEmailDraft: (next: string, cursor?: number) => void
+  onOpenTroubleshootgun: () => void
+  troubleshootgunOpen: boolean
   // Search over the mail and Troubleshotgun templates.
   search?: ReactNode
+  // Tools under the mail (ToolsDrawer).
+  tools?: ReactNode
 }
 
 export function MailWorkspace({
@@ -44,65 +41,30 @@ export function MailWorkspace({
   handleCopyEmail,
   mailInsertMode,
   mailInsertModeLabel,
-  openCallModal,
-  openLink,
-  openTroubleshootgun,
-  renderDashboardWindowButton,
-  resolvedQuickLinks,
   setEmailClearPulse,
   setEmailCopyPulse,
   triggerPulse,
   updateEmailDraft,
+  onOpenTroubleshootgun,
+  troubleshootgunOpen,
   search,
+  tools,
 }: MailWorkspaceProps) {
   return (
     <main className="workspace">
-      <header className="workspace-head">
-        <p className="workspace-title">
-          <UiIcon name="mail" className="workspace-title__icon" />
-          <span>Compose</span>
-        </p>
-        <div className="workspace-head__actions">
-          <div className="template-controls">
-            {search}
-            <div className="troubleshootgun-menu-wrap">
-              <button
-                className="btn btn--ghost troubleshootgun-menu-btn"
-                type="button"
-                onClick={openTroubleshootgun}
-                title="Troubleshotgun — templates par produit"
-                aria-label="Ouvrir Troubleshotgun"
-              >
-                <UiIcon name="target" />
-                <span>Troubleshotgun</span>
-              </button>
-            </div>
-            <button
-              className="btn btn--ghost call-trigger-btn"
-              type="button"
-              title="Appel téléphonique"
-              aria-label="Appel téléphonique"
-              onClick={openCallModal}
-            >
-              <UiIcon name="phone" className="call-trigger-btn__icon" />
-            </button>
-          </div>
-          <div className="quick-links-inline">
-            {resolvedQuickLinks.map((link) => (
-              <button
-                key={link.id}
-                className="quick-link"
-                title={link.label}
-                aria-label={link.label}
-                onClick={() => openLink(link.url)}
-              >
-                <img src={link.icon} alt={link.label} width={22} height={22} />
-                <span className="quick-link-label">{link.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
+      <div className="workspace-search">
+        {search}
+        <button
+          type="button"
+          className={`accent-btn${troubleshootgunOpen ? ' is-open' : ''}`}
+          title="Troubleshotgun"
+          aria-label="Troubleshotgun"
+          aria-pressed={troubleshootgunOpen}
+          onClick={onOpenTroubleshootgun}
+        >
+          <UiIcon name="target" weight="bold" />
+        </button>
+      </div>
 
       <div className="workspace-content">
         <section className="composer">
@@ -114,11 +76,6 @@ export function MailWorkspace({
             className={`editor--email editor--email--${mailInsertMode}`}
           />
           <div className="composer-actions">
-            <div className="composer-actions__left">
-              <nav className="window-launcher" aria-label="Dashboards">
-                {dashboardWindowOptions.map((option) => renderDashboardWindowButton(option))}
-              </nav>
-            </div>
             <div className="actions">
               <span
                 className={`composer-insert-mode composer-insert-mode--${mailInsertMode}`}
@@ -158,6 +115,7 @@ export function MailWorkspace({
           </div>
         </section>
       </div>
+      {tools}
     </main>
   )
 }

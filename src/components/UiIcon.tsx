@@ -1,5 +1,5 @@
 import type { AppIconName } from '../lib/iconTypes'
-import type { Icon } from '@phosphor-icons/react/lib'
+import type { Icon, IconWeight } from '@phosphor-icons/react/lib'
 import { AppWindow } from '@phosphor-icons/react/AppWindow'
 import { Archive } from '@phosphor-icons/react/Archive'
 import { ArrowsLeftRight } from '@phosphor-icons/react/ArrowsLeftRight'
@@ -130,14 +130,14 @@ const icons: Record<AppIconName, Icon> = {
   caretDown: CaretDown,
 }
 
-export const UiIcon = ({ name, className }: { name: AppIconName; className?: string }) => {
+export const UiIcon = ({ name, className, weight = 'fill' }: { name: AppIconName; className?: string; weight?: IconWeight }) => {
   const IconComponent = icons[name]
   return (
     <IconComponent
       aria-hidden
       className={`ui-icon${className ? ` ${className}` : ''}`}
       data-icon={name}
-      weight="fill"
+      weight={weight}
       size={16}
     />
   )

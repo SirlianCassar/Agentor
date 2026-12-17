@@ -12,7 +12,6 @@ export interface SparePartsPanelProps {
   setActiveDashboardSpareProductId: Dispatch<SetStateAction<string | null>>
   setDashboardSparePartQuery: Dispatch<SetStateAction<string>>
   sparePartCopiedId: string | null
-  title: string
 }
 
 export function SparePartsPanel({
@@ -24,130 +23,80 @@ export function SparePartsPanel({
   setActiveDashboardSpareProductId,
   setDashboardSparePartQuery,
   sparePartCopiedId,
-  title,
 }: SparePartsPanelProps) {
-  return (
-    <article className="workspace-dashboard__panel workspace-dashboard__panel--catalog">
-      <div className="workspace-dashboard__panel-title">{title}</div>
-      <div className="dashboard-version-browser dashboard-spare-parts-browser">
-        <div className="dashboard-version-browser__list">
-          <div className="dashboard-portal-search dashboard-sticky-search">
-            <input
-              className="input"
-              value={dashboardSparePartQuery}
-              onChange={(event) => setDashboardSparePartQuery(event.target.value)}
-              placeholder="Rechercher un groupe ou un SKU..."
-            />
-          </div>
-          {filteredProductsWithSpareParts.length ? (
-            filteredProductsWithSpareParts.map((product) => (
-              <button
-                key={product.id}
-                className={`dashboard-version-item${
-                  activeDashboardSpareProductId === product.id ? ' is-active' : ''
-                }`}
-                type="button"
-                onClick={() => setActiveDashboardSpareProductId(product.id)}
-              >
-                <span className="dashboard-version-item__name">{product.name}</span>
-                <span className="dashboard-version-item__meta">
-                  {product.spareParts.length} SKU{product.spareParts.length > 1 ? 's' : ''}
-                </span>
-              </button>
-            ))
-          ) : (
-            <div className="dashboard-empty">Aucun SKU configuré.</div>
-          )}
-        </div>
+  const copyButton = (id: string, text: string, label: string, className: string) => (
+    <button
+      type="button"
+      className={`${className}${sparePartCopiedId === id ? ' is-copied' : ''}`}
+      title={sparePartCopiedId === id ? 'Copié' : `Copier ${label}`}
+      disabled={!text.trim()}
+      onClick={() => void handleCopySparePartSku(id, text)}
+    >
+      {text.trim() ? text : 'Non renseigné'}
+    </button>
+  )
 
-        <div className="dashboard-version-detail dashboard-spare-parts-detail">
-          {activeDashboardSpareProduct ? (
-            <>
-              <div className="dashboard-version-detail__header">
-                <div>
-                  <div className="dashboard-version-detail__title">
-                    {activeDashboardSpareProduct.name}
-                  </div>
-                  <div className="dashboard-version-detail__badges">
-                    <span className="dashboard-version-detail__badge">
-                      {activeDashboardSpareProduct.spareParts.length} SKU
-                      {activeDashboardSpareProduct.spareParts.length > 1 ? 's' : ''}
-                    </span>
-                  </div>
-                </div>
-                <GuideLed
-                  available={activeDashboardSpareProduct.packingGuideAvailable}
-                  label="Packing guide"
-                />
-              </div>
-              <div className="dashboard-spare-parts__list">
-                {activeDashboardSpareProduct.spareParts.length ? (
-                  activeDashboardSpareProduct.spareParts.map((sparePart) => (
-                    <article className="dashboard-spare-parts__item" key={sparePart.id}>
-                      <div className="dashboard-spare-parts__main">
-                        <div className="dashboard-spare-parts__name-row">
-                          <span className="dashboard-spare-parts__name">{sparePart.name || 'Sans nom'}</span>
-                          {sparePart.name.trim() ? (
-                            <button
-                              className={`dashboard-spare-parts__name-copy${
-                                sparePartCopiedId === `${sparePart.id}:name` ? ' is-success' : ''
-                              }`}
-                              type="button"
-                              onClick={() => void handleCopySparePartSku(`${sparePart.id}:name`, sparePart.name)}
-                              aria-label={`Copier le nom ${sparePart.name}`}
-                              title={sparePartCopiedId === `${sparePart.id}:name` ? 'Copié' : 'Copier le nom'}
-                            >
-                              <UiIcon name={sparePartCopiedId === `${sparePart.id}:name` ? 'check' : 'copy'} />
-                            </button>
-                          ) : null}
-                        </div>
-                        <div className="dashboard-spare-parts__sku-row">
-                          <button
-                            className={`dashboard-spare-parts__sku-bubble${
-                              sparePartCopiedId === sparePart.id ? ' is-success' : ''
-                            }`}
-                            type="button"
-                            onClick={() => void handleCopySparePartSku(sparePart.id, sparePart.sku)}
-                            disabled={!sparePart.sku.trim()}
-                            title="Cliquer pour copier"
-                          >
-                            {sparePart.sku || 'Non renseigné'}
-                          </button>
-                        </div>
-                      </div>
-                      <GuideLed available={sparePart.guideAvailable} label="Guide" />
-                    </article>
-                  ))
-                ) : (
-                  <div className="dashboard-empty">Aucun SKU dans ce groupe.</div>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="dashboard-wip">
-              <strong>SKU’s</strong>
-              <span>Sélectionnez un groupe pour afficher ses références.</span>
-            </div>
-          )}
-        </div>
+  return (
+    <div className="tool-split">
+      <div className="tool-split__list">
+        <input
+          className="tool-input tool-split__search"
+          value={dashboardSparePartQuery}
+          onChange={(event) => setDashboardSparePartQuery(event.target.value)}
+          placeholder="Produit ou SKU"
+          aria-label="Rechercher un produit ou un SKU"
+        />
+        {filteredProductsWithSpareParts.length ? (
+          filteredProductsWithSpareParts.map((product) => (
+            <button
+              key={product.id}
+              className={`tool-item${activeDashboardSpareProductId === product.id ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => setActiveDashboardSpareProductId(product.id)}
+            >
+              <span className="tool-item__name">{product.name}</span>
+              <span className="tool-item__count">{product.spareParts.length}</span>
+            </button>
+          ))
+        ) : (
+          <p className="tool-empty">{dashboardSparePartQuery.trim() ? 'Aucun résultat.' : 'Aucun SKU configuré.'}</p>
+        )}
       </div>
-    </article>
+
+      <div className="tool-split__detail">
+        {activeDashboardSpareProduct ? (
+          <>
+            <header className="tool-head">
+              <h2>{activeDashboardSpareProduct.name}</h2>
+              <GuideState available={activeDashboardSpareProduct.packingGuideAvailable} label="Packing guide" />
+            </header>
+            {activeDashboardSpareProduct.spareParts.length ? (
+              <ul className="sku-list">
+                {activeDashboardSpareProduct.spareParts.map((sparePart) => (
+                  <li key={sparePart.id}>
+                    {copyButton(`${sparePart.id}:name`, sparePart.name, 'le nom', 'sku-list__name')}
+                    <GuideState available={sparePart.guideAvailable} label="Guide" />
+                    {copyButton(sparePart.id, sparePart.sku, 'le SKU', 'sku-list__sku')}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="tool-empty">Aucun SKU pour ce produit.</p>
+            )}
+          </>
+        ) : (
+          <p className="tool-empty">Choisis un produit pour voir ses références.</p>
+        )}
+      </div>
+    </div>
   )
 }
 
-// Small LED: lit when the guide exists. The label stays short; the full
-// state is in the tooltip and for screen readers.
-function GuideLed({ available, label }: { available: boolean; label: string }) {
-  const state = `${label} ${available ? 'disponible' : 'indisponible'}`
+function GuideState({ available, label }: { available: boolean; label: string }) {
   return (
-    <span
-      className={`dashboard-spare-parts__led${available ? ' is-available' : ''}`}
-      title={state}
-      role="img"
-      aria-label={state}
-    >
-      <span className="dashboard-spare-parts__led-dot" aria-hidden="true" />
-      <span className="dashboard-spare-parts__led-label" aria-hidden="true">{label}</span>
+    <span className={`guide-state${available ? ' is-available' : ''}`} title={`${label} ${available ? 'disponible' : 'indisponible'}`}>
+      <UiIcon name={available ? 'check' : 'close'} weight="bold" />
+      {label}
     </span>
   )
 }

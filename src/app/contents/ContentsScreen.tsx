@@ -136,7 +136,7 @@ export function ContentsScreen({
           <nav className="contents-tree" aria-label="Types et catégories">
             <button
               type="button"
-              className={`contents-tree__item contents-tree__item--special${view.kind === 'issues' ? ' is-active' : ''}`}
+              className={`contents-tree__item${view.kind === 'issues' ? ' is-active' : ''}`}
               onClick={() => openView({ kind: 'issues' })}
             >
               <UiIcon name="warning" />
@@ -145,7 +145,7 @@ export function ContentsScreen({
             </button>
             <button
               type="button"
-              className={`contents-tree__item contents-tree__item--special${view.kind === 'favorites' ? ' is-active' : ''}`}
+              className={`contents-tree__item${view.kind === 'favorites' ? ' is-active' : ''}`}
               onClick={() => openView({ kind: 'favorites' })}
             >
               <UiIcon name="star" />
@@ -154,7 +154,7 @@ export function ContentsScreen({
             </button>
             <button
               type="button"
-              className={`contents-tree__item contents-tree__item--special${view.kind === 'trash' ? ' is-active' : ''}`}
+              className={`contents-tree__item${view.kind === 'trash' ? ' is-active' : ''}`}
               onClick={() => openView({ kind: 'trash' })}
             >
               <UiIcon name="delete" />
@@ -217,7 +217,7 @@ export function ContentsScreen({
                 {view.kind === 'trash' ? (
                   <button
                     type="button"
-                    className="ghost"
+                    className="btn"
                     onClick={() => {
                       updateData((prev) => restoreFromTrash(prev, selectedVisible))
                       setSelected([])
@@ -251,7 +251,7 @@ export function ContentsScreen({
                     </select>
                     <button
                       type="button"
-                      className="ghost"
+                      className="btn"
                       onClick={() => {
                         applyByType((prev, type, ids) => duplicateItems(prev, type, ids, () => makeId(type)))
                         setSelected([])
@@ -262,7 +262,7 @@ export function ContentsScreen({
                     {selectedTypes.some((type) => type !== 'snippet') ? (
                       <button
                         type="button"
-                        className="ghost"
+                        className="btn"
                         onClick={() => {
                           const favorite = !selectedRows.every((row) => row.type === 'snippet' || row.favorite)
                           applyByType((prev, type, ids) => setFavorite(prev, type, ids, favorite))
@@ -273,7 +273,7 @@ export function ContentsScreen({
                     ) : null}
                     <button
                       type="button"
-                      className={`ghost contents-actions__delete${deleteArmed ? ' is-armed' : ''}`}
+                      className={`btn btn--danger${deleteArmed ? ' is-armed' : ''}`}
                       onClick={() => {
                         if (!deleteArmed) {
                           setDeleteArmed(true)
@@ -295,7 +295,7 @@ export function ContentsScreen({
                 <span className="contents-actions__count">Les éléments supprimés restent ici jusqu’à ce que la corbeille soit vidée.</span>
                 <button
                   type="button"
-                  className={`ghost contents-actions__delete${deleteArmed ? ' is-armed' : ''}`}
+                  className={`btn btn--danger${deleteArmed ? ' is-armed' : ''}`}
                   onClick={() => {
                     if (!deleteArmed) {
                       setDeleteArmed(true)
@@ -347,7 +347,7 @@ export function ContentsScreen({
                         </button>
                         {view.kind !== 'type' ? <span className="contents-row__badge">{contentTypeLabels[row.type]}</span> : null}
                         {row.languages.length ? (
-                          <span className="contents-row__badge">{row.languages.map((code) => code.toUpperCase()).join(' ')}</span>
+                          <span className="contents-row__badge">{row.languages.join(', ')}</span>
                         ) : null}
                         {rowIssues.length ? (
                           <span className="contents-row__issues" title={rowIssues.map(describeIssue).join('\n')}>
@@ -432,7 +432,7 @@ export function ContentsScreen({
   )
 
   return (
-    <div className="contents-screen contents-screen--embedded" aria-label="Contenus">
+    <div className="contents-screen" aria-label="Contenus">
       {body}
     </div>
   )
@@ -491,7 +491,7 @@ function TranslationsEditor({
         </select>
         <button
           type="button"
-          className="ghost"
+          className="btn"
           disabled={!added}
           onClick={() => {
             setDrafts((prev) => [...prev, { language: added, content: '' }])
@@ -500,7 +500,7 @@ function TranslationsEditor({
         >
           Ajouter
         </button>
-        <button type="button" className="primary" disabled={!changed} onClick={() => onSave(drafts)}>
+        <button type="button" className="btn btn--primary" disabled={!changed} onClick={() => onSave(drafts)}>
           Enregistrer
         </button>
       </div>

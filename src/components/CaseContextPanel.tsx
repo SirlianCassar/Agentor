@@ -105,7 +105,7 @@ export function CaseContextPanel({
         </p>
         {available && bridge?.state !== 'listening' ? (
           <button type="button" className="btn btn--small" onClick={onOpenSettings}>
-            Ouvrir Paramètres › Connexions
+            Ouvrir Paramètres › Agentor Bridge
           </button>
         ) : null}
       </div>
@@ -204,7 +204,7 @@ export function CaseContextPanel({
           <button
             type="button"
             className={`case-panel__link case-panel__link--${bridge?.state ?? 'off'}`}
-            title={`${bridgeLabel(bridge)}. Réglages dans Paramètres › Connexions.`}
+            title={`${bridgeLabel(bridge)}. Réglages dans Paramètres › Agentor Bridge.`}
             onClick={onOpenSettings}
           >
             <span className="case-panel__dot" aria-hidden="true" />
@@ -269,7 +269,7 @@ export function CaseContextPanel({
           type="button"
           className="case-panel__hint"
           onClick={onOpenSettings}
-          title="Changer dans Paramètres › Connexions"
+          title="Changer dans Paramètres › Agentor Bridge"
         >
           Remplissage automatique des tags : {autoFill ? 'actif' : 'désactivé'}
         </button>

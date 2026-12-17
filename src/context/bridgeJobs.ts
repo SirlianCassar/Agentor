@@ -197,7 +197,7 @@ function payloadOf(request: BridgeJobRequest) {
    one tells what to do next, so a refused action never looks like a bug. */
 const JOB_REASON_LABELS: Record<string, string> = {
   'bridge-off': 'Le pont est désactivé dans les réglages.',
-  'bridge-error': 'Le pont est en erreur : voir Paramètres › Connexions.',
+  'bridge-error': 'Le pont est en erreur : voir Paramètres › Agentor Bridge.',
   'no-browser': 'Aucun onglet CRM ouvert pour exécuter la demande.',
   timeout: "Le navigateur n'a pas répondu à temps.",
   'queue-full': 'Trop de demandes en attente.',

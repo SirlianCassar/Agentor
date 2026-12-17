@@ -1,5 +1,5 @@
 // Settings › Mailto buttons of the procedures.
-import { ButtonIcon } from '../../components/AppIcons'
+import { ButtonIcon, DeleteIcon } from '../../components/AppIcons'
 import type { ProcedureMailtoLink } from '../../lib/types'
 
 export interface MailtoSettingsProps {
@@ -19,9 +19,6 @@ export function MailtoSettings({
     <div className="modal__grid modal__grid--single">
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title-group">
-            <div className="list-card__title">Configuration</div>
-          </div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small btn--with-icon"
@@ -36,30 +33,25 @@ export function MailtoSettings({
         <div className="list-card__body">
           <div className="settings-stack settings-stack--tight">
             {normalizedProcedureMailtos.length ? (
-              normalizedProcedureMailtos.map((link, linkIndex) => (
-                <section className="quick-link-editor mailto-sequence-card" key={link.id}>
-                  <div className="quick-link-editor__head">
-                    <div className="quick-link-editor__identity">
-                      <div className="quick-link-editor__badge">{linkIndex + 1}</div>
-                      <div>
-                        <div className="quick-link-editor__title">{link.label}</div>
-                        <div className="quick-link-editor__meta">Séquence mailto</div>
-                      </div>
-                    </div>
+              normalizedProcedureMailtos.map((link) => (
+                <section className="mailto-entry" key={link.id}>
+                  <header>
+                    <h3>{link.label || 'Sans nom'}</h3>
                     <button
-                      className="btn btn--ghost btn--small btn--with-icon"
+                      className="icon-btn-sm danger"
                       type="button"
+                      title="Supprimer"
+                      aria-label={`Supprimer ${link.label}`}
                       onClick={() => removeProcedureMailtoLink(link.id)}
                     >
-                      <ButtonIcon name="delete" />
-                      Supprimer
+                      <DeleteIcon />
                     </button>
-                  </div>
-                  <div className="settings-grid settings-grid--mailto">
+                  </header>
+                  <div className="mailto-entry__fields">
                     <input
                       className="input"
                       value={link.label}
-                      placeholder="Nom du template"
+                      placeholder="Nom du bouton"
                       onChange={(event) =>
                         updateProcedureMailtoLink(link.id, {
                           label: event.target.value,

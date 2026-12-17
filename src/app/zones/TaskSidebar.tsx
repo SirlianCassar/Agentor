@@ -1,6 +1,6 @@
 // Right column: persistent notes and the task builder.
 import type { ClipboardEvent, Dispatch, MouseEvent, ReactNode, RefObject, SetStateAction } from 'react'
-import { CloseIcon, DeleteIcon } from '../../components/AppIcons'
+import { DeleteIcon } from '../../components/AppIcons'
 import { type ProtectedTextRange, TextEditor, type TextEditorHandle } from '../../components/TextEditor'
 import { UiIcon } from '../../components/UiIcon'
 import { type TaskBoxSlot, taskBoxUsesSkeleton } from '../../lib/taskDraft'
@@ -80,9 +80,10 @@ export function TaskSidebar({
             type="button"
             onClick={() => setData((prev) => ({ ...prev, notes: '' }))}
             title="Effacer la note"
+            disabled={!data.notes}
             aria-label="Effacer la note"
           >
-            <CloseIcon />
+            <DeleteIcon />
           </button>
         </div>
       </div>

@@ -115,8 +115,6 @@ export function getProcedureMailtoIssues(link: ProcedureMailtoLink) {
 
 export function getDashboardNewsIssues(item: DashboardNewsItem) {
   const issues: string[] = []
-  if (isBlank(item.date)) issues.push('Date obligatoire.')
-  if (isBlank(item.title)) issues.push('Titre obligatoire.')
   if (isBlank(item.content)) issues.push('Contenu obligatoire.')
   return issues
 }

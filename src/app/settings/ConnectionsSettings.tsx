@@ -1,7 +1,7 @@
 // Settings › Connexion Agentor Bridge.
 import type { Dispatch, SetStateAction } from 'react'
-import { ButtonIcon } from '../../components/AppIcons'
 import type { CaseContextState } from '../../hooks/useCaseContext'
+import { SettingToggle } from './settingRows'
 
 export interface ConnectionsSettingsProps {
   caseContextState: CaseContextState
@@ -14,81 +14,58 @@ export function ConnectionsSettings({
   handleCopyBridgeToken,
   setToast,
 }: ConnectionsSettingsProps) {
+  const { bridge } = caseContextState
+  if (!caseContextState.available) {
+    return <p className="empty-state">La connexion n’est disponible que dans l’application installée.</p>
+  }
   return (
-    <div className="settings-page settings-page--narrow">
-      <section className="list-card list-card--form">
-        <div className="list-card__header">
-          <div className="list-card__title">Connexion Agentor Bridge</div>
-          <span className={`connection-state connection-state--${caseContextState.bridge?.state ?? 'off'}`}>
-            {caseContextState.bridge?.state === 'listening'
-              ? `Active sur le port ${caseContextState.bridge.port}`
-              : caseContextState.bridge?.state === 'error'
-                ? `Erreur : ${caseContextState.bridge.error ?? 'inconnue'}`
-                : 'Désactivée'}
+    <div className="settings-form">
+      <section>
+        <SettingToggle
+          label="Recevoir le dossier ouvert dans le CRM"
+          description="Agentor écoute uniquement sur cet ordinateur. Rien n’est écrit dans le CRM."
+          checked={Boolean(bridge?.enabled)}
+          onChange={(checked) => void caseContextState.setBridgeEnabled(checked)}
+        />
+        <div className="setting">
+          <span className="setting__text">
+            <strong>État</strong>
+            {bridge?.state === 'error' ? <small>{bridge.error ?? 'Erreur inconnue'}</small> : null}
+          </span>
+          <span className={`bridge-state is-${bridge?.state ?? 'off'}`}>
+            {bridge?.state === 'listening' ? `Active, port ${bridge.port}` : bridge?.state === 'error' ? 'Erreur' : 'Désactivée'}
           </span>
         </div>
-        <div className="list-card__body">
-          {caseContextState.available ? (
-            <div className="settings-block">
-              <div className="settings-option">
-                <div className="settings-option__info">
-                  <div className="settings-option__title">Recevoir le dossier ouvert dans le CRM</div>
-                  <div className="settings-option__desc">
-                    Agentor écoute uniquement sur cet ordinateur (127.0.0.1). Rien n’est écrit dans le CRM.
-                  </div>
-                </div>
-                <label className="settings-toggle" aria-label="Connexion Agentor Bridge">
-              <input
-                type="checkbox"
-                checked={Boolean(caseContextState.bridge?.enabled)}
-                onChange={(event) => void caseContextState.setBridgeEnabled(event.target.checked)}
-              />
-              <span className="settings-toggle__track">
-                <span className="settings-toggle__thumb" />
-              </span>
-            </label>
-              </div>
-              <div className="settings-option">
-                <div className="settings-option__info">
-                  <div className="settings-option__title">Jeton d’appairage</div>
-                  <div className="settings-option__desc">
-                    À coller dans les réglages de l’extension Agentor Bridge. Il n’est jamais affiché ni enregistré en clair.
-                  </div>
-                </div>
-                <div className="settings-option__actions">
-                  <button
-                    type="button"
-                    className="btn btn--small btn--with-icon"
-                    disabled={caseContextState.bridge?.state !== 'listening'}
-                    onClick={() => void handleCopyBridgeToken()}
-                  >
-                    <ButtonIcon name="copy" />
-                    Copier
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small"
-                    title="L’ancien jeton ne fonctionnera plus : il faudra le recoller dans Agentor Bridge."
-                    onClick={() => {
-                      void caseContextState.regenerateToken().then((token) =>
-                        setToast(token ? 'Nouveau jeton créé. Recolle-le dans Agentor Bridge.' : 'Impossible de créer un jeton.'),
-                      )
-                    }}
-                  >
-                    Régénérer
-                  </button>
-                </div>
-              </div>
-              <ol className="connection-steps">
-                <li>Active la connexion ci-dessus.</li>
-                <li>Copie le jeton.</li>
-                <li>Dans Edge, ouvre les réglages de l’extension Agentor Bridge, colle le jeton, active l’envoi, clique sur « Enregistrer », puis sur « Tester la connexion ». Recharge ensuite la page du dossier CRM.</li>
-              </ol>
-            </div>
-          ) : (
-            <div className="empty-state">La connexion n’est disponible que dans l’application installée.</div>
-          )}
+        <div className="setting">
+          <span className="setting__text">
+            <strong>Jeton d’appairage</strong>
+            <small>À coller dans les réglages de l’extension. Il n’est jamais affiché ni enregistré en clair.</small>
+          </span>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            title="L’ancien jeton ne fonctionnera plus : il faudra le recoller dans Agentor Bridge."
+            onClick={() => {
+              void caseContextState.regenerateToken().then((token) =>
+                setToast(token ? 'Nouveau jeton créé. Recolle-le dans Agentor Bridge.' : 'Impossible de créer un jeton.'),
+              )
+            }}
+          >
+            Régénérer
+          </button>
+          <button type="button" className="btn" disabled={bridge?.state !== 'listening'} onClick={() => void handleCopyBridgeToken()}>
+            Copier
+          </button>
         </div>
+      </section>
+      <section>
+        <h3>Première installation</h3>
+        <ol className="setting-steps">
+          <li>Active la réception ci-dessus, puis copie le jeton.</li>
+          <li>Dans Edge, ouvre les réglages de l’extension Agentor Bridge, colle le jeton et active l’envoi.</li>
+          <li>Clique sur « Enregistrer », puis sur « Tester la connexion ».</li>
+          <li>Recharge la page du dossier dans le CRM.</li>
+        </ol>
       </section>
     </div>
   )

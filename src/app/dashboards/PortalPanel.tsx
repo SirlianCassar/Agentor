@@ -1,6 +1,5 @@
 // Procedures: step by step portal procedures.
 import type { Dispatch, SetStateAction } from 'react'
-import { CopyIcon } from '../../components/AppIcons'
 import { UiIcon } from '../../components/UiIcon'
 import { buildProcedureMailtoHref } from '../../lib/mailto'
 import { formatPortalForwardLabel, shouldShowPortalForwardIndicator } from '../../lib/procedure'
@@ -20,7 +19,6 @@ export interface PortalPanelProps {
   portalQuickCopiedId: string | null
   setActiveDashboardPortalProcedureId: Dispatch<SetStateAction<string | null>>
   setDashboardProcedureVariant: Dispatch<SetStateAction<'complete' | 'light'>>
-  title: string
 }
 
 export function PortalPanel({
@@ -35,7 +33,6 @@ export function PortalPanel({
   portalQuickCopiedId,
   setActiveDashboardPortalProcedureId,
   setDashboardProcedureVariant,
-  title,
 }: PortalPanelProps) {
   const activePortalProcedureName =
     activeDashboardPortalProcedure?.procedureName.trim() || 'Procédure sans nom'
@@ -60,223 +57,144 @@ export function PortalPanel({
     : activeDashboardPortalProcedure?.codes ?? []
 
   return (
-    <article className="workspace-dashboard__panel workspace-dashboard__panel--portal">
-      <div className="workspace-dashboard__panel-title">{title}</div>
+    <div className="tool-split">
+      <div className="tool-split__list">
+        {dashboardPortalProcedures.length ? (
+          dashboardPortalProcedures.map((procedure) => {
+            const procedureHasVariant = Boolean(procedure.hasVariant && (procedure.variantCodes ?? []).length)
+            const details = [
+              `${procedure.codes.length} étape${procedure.codes.length > 1 ? 's' : ''}`,
+              procedure.codes.some((entry) => Boolean(entry.showDraft)) ? 'brouillon' : '',
+              procedureHasVariant ? '2 versions' : '',
+              shouldShowPortalForwardIndicator(procedure) ? formatPortalForwardLabel(procedure, 'Forward non') : '',
+            ].filter(Boolean)
+            return (
+              <button
+                key={procedure.id}
+                className={`tool-item tool-item--stacked${activeDashboardPortalProcedureId === procedure.id ? ' is-active' : ''}`}
+                type="button"
+                onClick={() => setActiveDashboardPortalProcedureId(procedure.id)}
+              >
+                <span className="tool-item__name">{procedure.procedureName.trim() || 'Procédure sans nom'}</span>
+                <span className="tool-item__meta">{details.join(', ')}</span>
+              </button>
+            )
+          })
+        ) : (
+          <p className="tool-empty">Aucune procédure. Elles s’ajoutent dans les Paramètres.</p>
+        )}
+      </div>
 
-      <div className="dashboard-version-browser dashboard-portal-browser">
-        <div className="dashboard-version-browser__list">
-          {dashboardPortalProcedures.length ? (
-            dashboardPortalProcedures.map((procedure) => {
-              const procedureName = procedure.procedureName.trim() || 'Procédure sans nom'
-              const procedureHasDraft = procedure.codes.some((entry) => Boolean(entry.showDraft))
-              const procedureForwardLabel = formatPortalForwardLabel(procedure, 'Forward non')
-              const procedureHasVariant = Boolean(
-                procedure.hasVariant && (procedure.variantCodes ?? []).length,
-              )
-
-              return (
-                <button
-                  key={procedure.id}
-                  className={`dashboard-version-item${
-                    activeDashboardPortalProcedureId === procedure.id ? ' is-active' : ''
-                  }`}
-                  type="button"
-                  onClick={() => setActiveDashboardPortalProcedureId(procedure.id)}
-                >
-                  <span className="dashboard-version-item__name">{procedureName}</span>
-                  <span className="dashboard-version-item__meta">
-                    {procedure.codes.length} étape{procedure.codes.length > 1 ? 's' : ''}
-                    {procedureHasDraft ? ' · Brouillon' : ''}
-                    {procedureHasVariant ? ' · 2 versions' : ''}
-                    {shouldShowPortalForwardIndicator(procedure) ? ` · ${procedureForwardLabel}` : ''}
-                  </span>
-                </button>
-              )
-            })
-          ) : (
-            <div className="dashboard-empty">Aucune procédure configurée dans Paramètres.</div>
-          )}
-        </div>
-
-        <div className="dashboard-version-detail dashboard-portal-detail">
-            {activeDashboardPortalProcedure ? (
-              <>
-              <div className="dashboard-portal-procedure-header">
-                <div className="dashboard-portal-procedure-header__top">
-                  <div className="dashboard-portal-procedure-title">
-                    {activePortalProcedureName}
-                  </div>
-                  {hasPortalProcedureVariant ? (
-                    <div className="dashboard-portal-procedure-header__tools">
-                      <div className="dashboard-portal-procedure-variant">
+      <div className="tool-split__detail">
+        {activeDashboardPortalProcedure ? (
+          <>
+            <header className="tool-head">
+              <h2>{activePortalProcedureName}</h2>
+              {hasPortalProcedureVariant ? (
+                <div className="tool-switch" role="group" aria-label="Version de la procédure">
+                  {([
+                    ['complete', activePortalMainVersionName],
+                    ['light', activePortalVariantVersionName],
+                  ] as const).map(([variant, name]) => (
+                    <button
+                      key={variant}
+                      type="button"
+                      aria-pressed={(variant === 'light') === isLightProcedureVariant}
+                      onClick={() => setDashboardProcedureVariant(variant)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {showPortalForwardIndicator ? (
+                <span className={`tool-head__note${activeDashboardPortalProcedure.showForward ? ' is-strong' : ''}`}>{activePortalForwardLabel}</span>
+              ) : null}
+            </header>
+            <ol className="steps">
+              {visiblePortalSteps.map((entry, index) => {
+                const lineTitle = entry.title?.trim() || `Étape ${index + 1}`
+                const code = entry.code.trim()
+                const stepText = entry.infoNote?.trim() ?? ''
+                const quickLinkUrl = entry.quickLinkUrl?.trim() ?? ''
+                const quickCopyText = entry.quickCopyText?.trim() ?? ''
+                const quickMailtoTemplate =
+                  normalizedProcedureMailtos.find(
+                    (link) => link.id === entry.quickMailtoTemplateId?.trim(),
+                  ) ??
+                  normalizedProcedureMailtos.find(
+                    (link) => buildProcedureMailtoHref(link) === (entry.quickMailtoHref?.trim() ?? ''),
+                  ) ??
+                  null
+                const quickMailtoHref = quickMailtoTemplate
+                  ? buildProcedureMailtoHref(quickMailtoTemplate)
+                  : entry.quickMailtoHref?.trim() ?? ''
+                const quickMailtoLabel =
+                  quickMailtoTemplate?.label.trim() || entry.quickMailtoLabel?.trim() || 'Mailto'
+                return (
+                  <li className="step" key={entry.id}>
+                    <span className="step__index" aria-hidden="true">{index + 1}</span>
+                    <div className="step__body">
+                      <header>
+                        <h3>{lineTitle}</h3>
+                        {entry.showDraft ? <span className="step__draft">Brouillon</span> : null}
+                        {quickLinkUrl ? (
+                          <button
+                            className="tool-icon-btn"
+                            type="button"
+                            onClick={() => void openExternal(quickLinkUrl)}
+                            aria-label={`Ouvrir le lien de ${lineTitle}`}
+                            title="Ouvrir le lien"
+                          >
+                            <UiIcon name="link" weight="regular" />
+                          </button>
+                        ) : null}
+                        {quickMailtoHref ? (
+                          <button
+                            className="tool-icon-btn"
+                            type="button"
+                            onClick={() => void openExternal(quickMailtoHref)}
+                            aria-label={`Écrire le mail ${quickMailtoLabel}`}
+                            title={quickMailtoLabel}
+                          >
+                            <UiIcon name="mail" weight="regular" />
+                          </button>
+                        ) : null}
+                        {code ? (
+                          <button
+                            type="button"
+                            className={`step__code${portalCopiedId === entry.id ? ' is-copied' : ''}`}
+                            onClick={() => void handleCopyPortalCode(entry.id, entry.code)}
+                            title={portalCopiedId === entry.id ? 'Copié' : 'Copier le code Portal'}
+                            aria-label={`Copier le code Portal ${code}`}
+                          >
+                            {code}
+                          </button>
+                        ) : null}
+                      </header>
+                      {stepText ? <div className="step__text" dangerouslySetInnerHTML={{ __html: formatProcedureText(stepText) }} /> : null}
+                      {quickCopyText && !isLightProcedureVariant ? (
                         <button
                           type="button"
-                          className={`dashboard-portal-procedure-switch${
-                            isLightProcedureVariant ? ' is-on' : ''
-                          }`}
-                          onClick={() =>
-                            setDashboardProcedureVariant(
-                              isLightProcedureVariant ? 'complete' : 'light',
-                            )
-                          }
-                          aria-pressed={isLightProcedureVariant}
-                          aria-label="Basculer la variante de procédure"
+                          className={`step__copy${portalQuickCopiedId === entry.id ? ' is-copied' : ''}`}
+                          title="Copier ce texte"
+                          onClick={() => void handleCopyPortalQuickText(entry.id, quickCopyText)}
                         >
-                          <span className="dashboard-portal-procedure-switch__track">
-                            <span className="dashboard-portal-procedure-switch__thumb" />
-                          </span>
+                          <span>{quickCopyText}</span>
+                          <UiIcon name={portalQuickCopiedId === entry.id ? 'check' : 'copy'} weight="regular" />
                         </button>
-                        <div className="dashboard-portal-procedure-variant__label">
-                          Mode{' '}
-                          {isLightProcedureVariant
-                            ? activePortalVariantVersionName
-                            : activePortalMainVersionName}
-                        </div>
-                      </div>
+                      ) : null}
                     </div>
-                  ) : null}
-                </div>
-
-                {showPortalForwardIndicator ? (
-                  <div className="dashboard-portal-procedure-indicators dashboard-portal-procedure-indicators--full">
-                    <div
-                      className={`dashboard-portal-indicator${
-                        activeDashboardPortalProcedure.showForward ? ' is-active' : ''
-                      }`}
-                    >
-                      <div className="dashboard-portal-indicator__label">
-                        {activePortalForwardLabel}
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="dashboard-version-detail__section">
-                <div className="dashboard-portal-steps">
-                  {visiblePortalSteps.map((entry, index) => {
-                    const lineTitle = entry.title?.trim() || `Étape ${index + 1}`
-                    const code = entry.code.trim()
-                    const stepText = entry.infoNote?.trim() ?? ''
-                    const quickLinkUrl = entry.quickLinkUrl?.trim() ?? ''
-                    const quickCopyText = entry.quickCopyText?.trim() ?? ''
-                    const quickMailtoTemplate =
-                      normalizedProcedureMailtos.find(
-                        (link) => link.id === entry.quickMailtoTemplateId?.trim(),
-                      ) ??
-                      normalizedProcedureMailtos.find(
-                        (link) => buildProcedureMailtoHref(link) === (entry.quickMailtoHref?.trim() ?? ''),
-                      ) ??
-                      null
-                    const quickMailtoHref = quickMailtoTemplate
-                      ? buildProcedureMailtoHref(quickMailtoTemplate)
-                      : entry.quickMailtoHref?.trim() ?? ''
-                    const quickMailtoLabel =
-                      quickMailtoTemplate?.label.trim() || entry.quickMailtoLabel?.trim() || 'Mailto'
-
-                    return (
-                      <article className="dashboard-portal-step" key={entry.id}>
-                        <div className="dashboard-portal-step__main">
-                          <div className="dashboard-portal-step__header">
-                            <span className="dashboard-portal-step__index">{index + 1}</span>
-                            <div className="dashboard-portal-step__heading">
-                              <div className="dashboard-portal-step__title">{lineTitle}</div>
-                              {entry.showDraft ? (
-                                <span className="dashboard-portal-step__draft">DRAFT</span>
-                              ) : null}
-                              {quickLinkUrl ? (
-                                <button
-                                  className="dashboard-portal-step__link-btn"
-                                  type="button"
-                                  onClick={() => void openExternal(quickLinkUrl)}
-                                  aria-label={`Ouvrir l'accès rapide pour ${lineTitle}`}
-                                  title="Accès rapide"
-                                >
-                                  <UiIcon name="link" className="dashboard-portal-step__link-icon" />
-                                </button>
-                              ) : null}
-                            </div>
-                            <div className="dashboard-portal-step__actions-inline">
-                              {quickMailtoHref ? (
-                                <button
-                                  className="dashboard-portal-step__link-btn dashboard-portal-step__link-btn--mailto"
-                                  type="button"
-                                  onClick={() => void openExternal(quickMailtoHref)}
-                                  aria-label={`Ouvrir le mailto ${quickMailtoLabel}`}
-                                  title={quickMailtoLabel}
-                                >
-                                  <UiIcon name="mail" />
-                                </button>
-                              ) : null}
-                              {code ? (
-                                <>
-                                  <span
-                                    className={`dashboard-portal-step__code-inline${
-                                      portalCopiedId === entry.id ? ' is-success' : ''
-                                    }`}
-                                  >
-                                    {code}
-                                  </span>
-                                  <button
-                                    className={`icon-btn-sm dashboard-copy-icon dashboard-copy-icon--portal${
-                                      portalCopiedId === entry.id ? ' is-success' : ''
-                                    }`}
-                                    type="button"
-                                    onClick={() => void handleCopyPortalCode(entry.id, entry.code)}
-                                    title="Copier le code portal"
-                                    aria-label={`Copier le code portal ${code}`}
-                                  >
-                                    <CopyIcon />
-                                  </button>
-                                </>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <div
-                            className="dashboard-portal-step__content"
-                            dangerouslySetInnerHTML={{
-                              __html: formatProcedureText(stepText || 'Aucun texte renseigné.'),
-                            }}
-                          />
-                        </div>
-                        {quickCopyText && !isLightProcedureVariant ? (
-                          <div className="dashboard-portal-step__template">
-                            <div className="dashboard-portal-step__template-text">
-                              {quickCopyText}
-                            </div>
-                            <button
-                              className={`dashboard-portal-step__template-copy${
-                                portalQuickCopiedId === entry.id ? ' is-success' : ''
-                              }`}
-                              type="button"
-                              onClick={() =>
-                                void handleCopyPortalQuickText(entry.id, quickCopyText)
-                              }
-                            >
-                              {portalQuickCopiedId === entry.id ? 'Copié' : 'Copier'}
-                            </button>
-                          </div>
-                        ) : null}
-                      </article>
-                    )
-                  })}
-                  {showPortalForwardIndicator ? (
-                    <div className="dashboard-portal-forward-final">
-                      <span>{activePortalForwardLabel}</span>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="dashboard-wip">
-              <strong>Portal procédures</strong>
-              <span>Sélectionnez une procédure pour afficher ses étapes.</span>
-            </div>
-          )}
-        </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {showPortalForwardIndicator ? <p className="steps__end">{activePortalForwardLabel}</p> : null}
+          </>
+        ) : (
+          <p className="tool-empty">Choisis une procédure pour voir ses étapes.</p>
+        )}
       </div>
-    </article>
+    </div>
   )
 }

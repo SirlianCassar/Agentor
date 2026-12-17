@@ -5,6 +5,7 @@ import { SortableList } from '../../components/SortableList'
 import type { SettingsValidationScope } from '../../lib/settingsValidation'
 import type { AppData, Category, Snippet } from '../../lib/types'
 import { categoryColors } from '../../lib/utils'
+import { countLabel } from './countLabel'
 
 export interface SnippetCategoriesSettingsProps {
   categoryDraft: Category
@@ -43,7 +44,6 @@ export function SnippetCategoriesSettings({
     <div className="modal__grid">
       <div className="list-card">
         <div className="list-card__header list-card__header--wrap">
-          <div className="list-card__title">Liste</div>
         </div>
         <div className="list-card__body">
           <SortableList
@@ -73,10 +73,7 @@ export function SnippetCategoriesSettings({
                   <div className="list-item__content">
                     <div className="list-item__title">{category.name}</div>
                     <div className="list-item__meta">
-                      {data.snippets.filter(
-                        (snippet) => snippet.categoryId === category.id,
-                      ).length}{' '}
-                      snippet(s)
+                      {countLabel(data.snippets.filter((snippet) => snippet.categoryId === category.id).length, 'snippet')}
                     </div>
                   </div>
                   <div className="list-item__actions">
@@ -99,7 +96,6 @@ export function SnippetCategoriesSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small btn--with-icon"
@@ -121,7 +117,7 @@ export function SnippetCategoriesSettings({
         <div className="list-card__body">
           {isCategorySelectionEmpty ? (
             <div className="empty-state">
-              Sélectionnez une catégorie ou créez-en une avec Nouveau.
+              Choisis une catégorie, ou crée-en une.
             </div>
           ) : (
             <div className="form">

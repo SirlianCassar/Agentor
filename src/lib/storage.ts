@@ -46,7 +46,7 @@ export async function loadData(): Promise<AppData> {
   return normalizeData(raw, defaultData)
 }
 
-// Data saved by another window (detached dashboard, procedure window).
+// Data saved by another window (procedure window).
 export function onExternalDataChange(callback: (data: AppData) => void) {
   const bridge = getBridge()
   if (!bridge?.onDataChanged) return () => {}
@@ -163,16 +163,6 @@ export function openExternal(url: string) {
   }
 
   return bridge.openExternal(url)
-}
-
-export function openProcedure() {
-  const bridge = getBridge()
-  if (bridge?.openProcedure) {
-    return bridge.openProcedure()
-  }
-  const popup = window.open(`${window.location.pathname}#procedure`, '_blank', 'width=980,height=720')
-  if (!popup) return false
-  return true
 }
 
 export function getUpdateStatus(): Promise<UpdateStatus> {

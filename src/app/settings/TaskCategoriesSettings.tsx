@@ -4,6 +4,7 @@ import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
 import { getTaskTemplatePreviewText } from '../../lib/taskDraft'
 import type { AppData, AppSettings, TaskTemplateCategory, TaskTemplateKind } from '../../lib/types'
+import { countLabel } from './countLabel'
 
 export interface TaskCategoriesSettingsProps {
   data: AppData
@@ -32,7 +33,6 @@ export function TaskCategoriesSettings({
     <div className="modal__grid">
       <div className="list-card">
         <div className="list-card__header list-card__header--wrap">
-          <div className="list-card__title">Liste</div>
         </div>
         <div className="list-card__body">
           <SortableList
@@ -67,10 +67,7 @@ export function TaskCategoriesSettings({
                 <div className="list-item__content">
                   <div className="list-item__title">{category.name}</div>
                   <div className="list-item__meta">
-                    {data.taskTemplates.filter(
-                      (task) => task.categoryId === category.id,
-                    ).length}{' '}
-                    template(s)
+                    {countLabel(data.taskTemplates.filter((task) => task.categoryId === category.id).length, 'modèle')}
                   </div>
                 </div>
                 <div className="list-item__actions">
@@ -93,7 +90,6 @@ export function TaskCategoriesSettings({
       </div>
       <div className="list-card list-card--form">
         <div className="list-card__header">
-          <div className="list-card__title">Détails</div>
           <div className="list-card__tools">
             <button
               className="btn btn--ghost btn--small btn--with-icon"

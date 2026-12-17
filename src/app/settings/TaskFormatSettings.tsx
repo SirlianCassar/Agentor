@@ -111,7 +111,6 @@ export function TaskFormatSettings({
               const count = counts[index]
               return (
                 <li key={sectionId} className={`task-format__row${errors[index] ? ' has-error' : ''}`}>
-                  <span className="task-format__number" aria-hidden="true">{index + 1}</span>
                   <div className="task-format__field">
                     <div className="task-format__field-top">
                       <span className="task-format__arrow" aria-hidden="true">►</span>
@@ -171,10 +170,9 @@ export function TaskFormatSettings({
       <section className="list-card list-card--form task-format__preview" aria-label="Aperçu de la S-Task">
         <div className="list-card__header">
           <div className="list-card__title">Aperçu</div>
-          <div className="task-format__switch" role="group" aria-label="Contenu de l’aperçu">
+          <div className="tool-switch" role="group" aria-label="Contenu de l’aperçu">
             <button
               type="button"
-              className={previewMode === 'skeleton' ? 'is-active' : ''}
               aria-pressed={previewMode === 'skeleton'}
               onClick={() => setPreviewMode('skeleton')}
             >
@@ -182,7 +180,6 @@ export function TaskFormatSettings({
             </button>
             <button
               type="button"
-              className={previewMode === 'sample' ? 'is-active' : ''}
               aria-pressed={previewMode === 'sample'}
               onClick={() => setPreviewMode('sample')}
             >

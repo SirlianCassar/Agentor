@@ -8,7 +8,7 @@ import type {
   ProductCatalogItem,
   TroubleshootgunFolder,
 } from '../lib/types'
-import { emptyLayout, parseLayout, type DashboardWindowKind, type WindowLayout } from '../windows/windowLayout'
+import type { DashboardWindowKind } from '../windows/windowLayout'
 import { createCaseTabsState, parseCaseTabs, serializeCaseTabs, type CaseTabsState } from '../lib/caseTabs'
 
 export const TAG_TOKEN = '<TAG>'
@@ -67,42 +67,17 @@ export function resolvePreviewTemplate(
   return sources.templates.find((item) => item.id === preview.templateId)
 }
 
-export type WorkspaceDashboardPage =
-  | 'tools'
-  | 'calculator'
-  | 'portal'
-  | 'catalog'
-  | 'parts'
-  | 'decorations'
-
-export const workspaceDashboardPageOptions: Array<{
-  id: WorkspaceDashboardPage
-  title: string
-  icon: AppIconName
-}> = [
-  { id: 'tools', title: 'Rappels et actus', icon: 'news' },
-  { id: 'calculator', title: 'Calculateur prix', icon: 'money' },
-  { id: 'portal', title: 'Procédures', icon: 'list' },
-  { id: 'parts', title: 'SKU et pièces', icon: 'maintenance' },
-  { id: 'decorations', title: 'Ascii Wall', icon: 'asciiWall' },
-]
-
-// Main window launcher: each button opens its dashboard in a floating window.
+// Titles of the bar under the mail, in this order.
 export const dashboardWindowOptions: Array<{ id: DashboardWindowKind; title: string; icon: AppIconName }> = [
-  { id: 'reminders', title: 'Rappels RQT', icon: 'timer' },
-  { id: 'news', title: 'News', icon: 'news' },
-  { id: 'calculator', title: 'Calculateur prix', icon: 'money' },
+  { id: 'reminders', title: 'Rappels', icon: 'timer' },
   { id: 'portal', title: 'Procédures', icon: 'list' },
-  { id: 'parts', title: 'SKU et pièces', icon: 'maintenance' },
+  { id: 'calculator', title: 'Calculateur', icon: 'money' },
+  { id: 'parts', title: 'SKU', icon: 'maintenance' },
+  { id: 'news', title: 'Notes', icon: 'notes' },
   { id: 'decorations', title: 'Ascii Wall', icon: 'asciiWall' },
 ]
 
-export const WINDOW_LAYOUT_STORAGE_KEY = 'agentor:window-layout:v1'
 export const TEMPLATE_LANGUAGE_STORAGE_KEY = 'agentor:template-language'
-// Procedure picked in the main window, for the Procédures window when it is
-// a separate window: { id, at } in localStorage, shared by every window.
-export const PORTAL_PROCEDURE_STORAGE_KEY = 'agentor:portal-procedure'
-
 // Last language picked when loading a template, offered first next time.
 export const readStoredTemplateLanguage = () => {
   try {
@@ -117,15 +92,6 @@ export const writeStoredTemplateLanguage = (language: string) => {
     window.localStorage.setItem(TEMPLATE_LANGUAGE_STORAGE_KEY, language)
   } catch {
     // Only a convenience.
-  }
-}
-
-export const readStoredWindowLayout = (): WindowLayout => {
-  try {
-    const raw = window.localStorage.getItem(WINDOW_LAYOUT_STORAGE_KEY)
-    return raw ? parseLayout(JSON.parse(raw)) : emptyLayout()
-  } catch {
-    return emptyLayout()
   }
 }
 

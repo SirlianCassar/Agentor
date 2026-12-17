@@ -11,6 +11,7 @@ import {
 import type { ClipboardEventHandler, KeyboardEvent, MouseEventHandler } from 'react'
 import type { Token } from '../lib/utils'
 import { findTokenAt, highlightText, parseTokens, stripTokenSpacing } from '../lib/utils'
+import { replaceTagAt, TAG_DROP_EVENT, type TagDropDetail } from '../lib/tagDrop'
 
 const EMPTY_SELECTOR_SPACER = '\u00A0'.repeat(6)
 
@@ -267,6 +268,23 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
       window.addEventListener('pointerdown', handlePointerDown)
       return () => window.removeEventListener('pointerdown', handlePointerDown)
     }, [])
+
+    // A value of the case bar dropped on one of the tags (see app/fieldDrag.ts).
+    useEffect(() => {
+      const editor = editorRef.current
+      if (!editor || readOnly) return
+      const handleDrop = (event: Event) => {
+        const { index, value: dropped } = (event as CustomEvent<TagDropDetail>).detail
+        const next = replaceTagAt(value, index, dropped)
+        if (!next) return
+        pendingSelectionRef.current = { start: next.cursor, end: next.cursor }
+        onChange(next.text)
+        setActiveSelector(null)
+        textareaRef.current?.focus()
+      }
+      editor.addEventListener(TAG_DROP_EVENT, handleDrop)
+      return () => editor.removeEventListener(TAG_DROP_EVENT, handleDrop)
+    }, [onChange, readOnly, value])
 
     useLayoutEffect(() => {
       if (!autoGrow) {

@@ -38,3 +38,12 @@ Décision (demande de Sirlian) : le système de numérotation des S-Task et de l
 - Le titre ne reçoit plus de préfixe `(N)` et les lignes de timeline ne reçoivent plus de suffixe ` (N)`, ni dans l’éditeur ni dans le texte copié vers le CRM.
 - Les brouillons existants : seul le préfixe `(N) ` du titre est retiré automatiquement (`stripLegacyTaskNumbering`). Les lignes de timeline déjà écrites ne sont jamais réécrites, car un nombre entre parenthèses peut être du contenu saisi.
 - Insertion d’un fragment dans la timeline : seule une répétition immédiate est ignorée (`taskSectionEndsWithFragment`). Les autres sections gardent un fragment une seule fois (`taskSectionHasFragment`, qui ignore encore un ancien suffixe numéroté).
+
+## 2026-12-17 — Dashboards dans un tiroir, appels et Troubleshotgun en popup
+
+Décision (demande de Sirlian) : la disposition de la v2.0.53 est gardée, seuls les dashboards changent de place.
+
+- Rappels, Procédures, Calculateur, SKU, Notes et Ascii Wall sont des onglets sous le mail, dans un tiroir à hauteur réglable. Un titre glissé hors de la barre ouvre le dashboard dans sa propre fenêtre ; la fermer ramène l’onglet.
+- Les appels et Troubleshotgun sont des popups déplaçables. Troubleshotgun s’ouvre au bout de la recherche de modèles.
+- Les boutons Produit et Client de la barre du dossier copient les mêmes blocs que Cairm (`src/lib/caseCopy.ts`).
+- L’ancienne fenêtre Procédures et le catalogue en fenêtre sont retirés.
