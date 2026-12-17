@@ -1,18 +1,19 @@
 // Settings › Snippets.
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
+import { DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { LibraryCategoryRail, LibrarySearch } from '../../components/SettingsLibrary'
 import { SortableList } from '../../components/SortableList'
 import { countByCategory, type LibraryFilter } from '../../lib/library'
 import type { SettingsTab } from '../../lib/settingsNavigation'
 import { getSnippetIssues, type SettingsValidationScope } from '../../lib/settingsValidation'
-import type { TagSuggestionFieldId } from '../../lib/tags'
 import { getTaskSectionLabel, normalizeTaskSectionId, TASK_SECTION_IDS } from '../../lib/taskDraft'
 import type { AppData, Snippet, TaskSectionId } from '../../lib/types'
-import { ADDITION_TOKEN, categoryColorMap, SELECTOR_TOKEN, TAG_TOKEN } from '../appShared'
+import { categoryColorMap } from '../appShared'
+import { ColumnResizer } from './ColumnResizer'
+import { EditorForm, EditorHeader } from './EditorParts'
+import { TokenField, type TagFieldHandlers } from './TokenFields'
 
 export interface SnippetsSettingsProps {
-  applySuggestedTag: (fieldId: TagSuggestionFieldId, ref: RefObject<HTMLInputElement | HTMLTextAreaElement>, value: string, setValue: (next: string) => void, tag: string) => void
   beginNewSnippetDraft: (focusField?: boolean) => void
   categoryIdSet: Set<string>
   clearSettingsValidationTouched: (scope: SettingsValidationScope) => void
@@ -22,30 +23,24 @@ export interface SnippetsSettingsProps {
   editSnippets: Snippet[]
   handleSnippetReorder: (next: Snippet[]) => void
   handleSnippetSave: () => void
-  insertSnippetToken: (token: string) => void
   isSnippetSelectionEmpty: boolean
   openSettingsTab: (tab: SettingsTab) => void
   renderIssueBadge: (issues: string[]) => JSX.Element | null
-  renderTagSuggestions: (fieldId: TagSuggestionFieldId, onSelect: (tag: string) => void) => JSX.Element | null
   renderValidationIssues: (scope: SettingsValidationScope, issues: string[]) => JSX.Element | null
   selectedSnippetId: string | null
   setEditSnippetCategoryId: Dispatch<SetStateAction<string>>
   setLibraryFilter: (tab: string, patch: Partial<LibraryFilter>) => void
   setSelectedSnippetId: Dispatch<SetStateAction<string | null>>
-  setSnippetActiveField: Dispatch<SetStateAction<'task' | 'title' | 'content'>>
   setSnippetDraft: Dispatch<SetStateAction<Snippet>>
-  snippetContentRef: RefObject<HTMLTextAreaElement>
   snippetDraft: Snippet
   snippetDraftIssues: string[]
   snippetQuery: string
-  snippetTaskRef: RefObject<HTMLTextAreaElement>
   snippetTitleRef: RefObject<HTMLInputElement>
   taskSectionNames: string[]
-  updateTagSuggestionFromTarget: (fieldId: TagSuggestionFieldId, target: HTMLInputElement | HTMLTextAreaElement | null, value: string) => void
+  tagFields: TagFieldHandlers
 }
 
 export function SnippetsSettings({
-  applySuggestedTag,
   beginNewSnippetDraft,
   categoryIdSet,
   clearSettingsValidationTouched,
@@ -55,26 +50,21 @@ export function SnippetsSettings({
   editSnippets,
   handleSnippetReorder,
   handleSnippetSave,
-  insertSnippetToken,
   isSnippetSelectionEmpty,
   openSettingsTab,
   renderIssueBadge,
-  renderTagSuggestions,
   renderValidationIssues,
   selectedSnippetId,
   setEditSnippetCategoryId,
   setLibraryFilter,
   setSelectedSnippetId,
-  setSnippetActiveField,
   setSnippetDraft,
-  snippetContentRef,
   snippetDraft,
   snippetDraftIssues,
   snippetQuery,
-  snippetTaskRef,
   snippetTitleRef,
   taskSectionNames,
-  updateTagSuggestionFromTarget,
+  tagFields,
 }: SnippetsSettingsProps) {
   return (
     <div className="modal__grid modal__grid--library">
@@ -162,248 +152,89 @@ export function SnippetsSettings({
             }}
           />
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
       <div className="list-card list-card--form">
-        <div className="list-card__header">
-          <div className="list-card__tools">
-            <div className="token-buttons">
-              <button
-                type="button"
-                className="token-btn token-btn--tag"
-                title="Insérer un tag"
-                onClick={() => insertSnippetToken(TAG_TOKEN)}
-              >
-                T
-              </button>
-              <button
-                type="button"
-                className="token-btn token-btn--selector"
-                title="Insérer un sélecteur"
-                onClick={() => insertSnippetToken(SELECTOR_TOKEN)}
-              >
-                S
-              </button>
-              <button
-                type="button"
-                className="token-btn token-btn--addition"
-                title="Insérer un ajout"
-                onClick={() => insertSnippetToken(ADDITION_TOKEN)}
-              >
-                A
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn--ghost btn--small btn--with-icon"
-              onClick={() => beginNewSnippetDraft()}
-            >
-              <ButtonIcon name="add" />
-              Nouveau
-            </button>
-            <button
-              type="button"
-              className="btn btn--primary btn--small btn--with-icon"
-              onClick={handleSnippetSave}
-            >
-              <ButtonIcon name="save" />
-              Sauver
-            </button>
-          </div>
-        </div>
+        <EditorHeader tokens={!isSnippetSelectionEmpty}>
+          <button type="button" className="btn btn--small" onClick={() => beginNewSnippetDraft()}>Nouveau</button>
+          <button type="button" className="btn btn--primary btn--small" onClick={handleSnippetSave}>Sauver</button>
+        </EditorHeader>
         <div className="list-card__body">
           {isSnippetSelectionEmpty ? (
-            <div className="empty-state">
-              Choisis un snippet, ou crée-en un.
-            </div>
+            <div className="empty-state">Choisis un snippet, ou crée-en un.</div>
           ) : (
-            <div className="form">
-              {renderValidationIssues('snippet', snippetDraftIssues)}
-              <div className="workflow-step-label">Nom</div>
-              <input
-                className="input"
-                placeholder="Nom du snippet"
-                value={snippetDraft.title}
-                ref={snippetTitleRef}
-                data-tag-autocomplete-field="true"
-                onFocus={(event) => {
-                  setSnippetActiveField('title')
-                  updateTagSuggestionFromTarget(
-                    'snippet-title',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }}
-                onClick={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-title',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onKeyUp={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-title',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onChange={(event) => {
-                  const nextValue = event.target.value
-                  setSnippetDraft((prev) => ({ ...prev, title: nextValue }))
-                  updateTagSuggestionFromTarget(
-                    'snippet-title',
-                    event.currentTarget,
-                    nextValue,
-                  )
-                }}
-              />
-              {renderTagSuggestions('snippet-title', (tag) =>
-                applySuggestedTag(
-                  'snippet-title',
-                  snippetTitleRef,
-                  snippetDraft.title,
-                  (next) => setSnippetDraft((prev) => ({ ...prev, title: next })),
-                  tag,
-                ),
-              )}
-              <div className="workflow-step-label">Contenu</div>
-              <textarea
-                className="textarea textarea--tall"
-                placeholder="Contenu"
-                value={snippetDraft.content}
-                ref={snippetContentRef}
-                data-tag-autocomplete-field="true"
-                onFocus={(event) => {
-                  setSnippetActiveField('content')
-                  updateTagSuggestionFromTarget(
-                    'snippet-content',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }}
-                onClick={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-content',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onKeyUp={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-content',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onChange={(event) => {
-                  const nextValue = event.target.value
-                  setSnippetDraft((prev) => ({ ...prev, content: nextValue }))
-                  updateTagSuggestionFromTarget(
-                    'snippet-content',
-                    event.currentTarget,
-                    nextValue,
-                  )
-                }}
-              />
-              {renderTagSuggestions('snippet-content', (tag) =>
-                applySuggestedTag(
-                  'snippet-content',
-                  snippetContentRef,
-                  snippetDraft.content,
-                  (next) => setSnippetDraft((prev) => ({ ...prev, content: next })),
-                  tag,
-                ),
-              )}
-              <div className="workflow-step-label">Catégorie</div>
-              <div className="form__row">
-                <select
-                  className="select select--roomy"
-                  value={snippetDraft.categoryId}
-                  onChange={(event) =>
-                    setSnippetDraft((prev) => ({
-                      ...prev,
-                      categoryId: event.target.value,
-                    }))
-                  }
-                >
-                  {!data.categories.length ? <option value="">Aucune catégorie</option> : null}
-                  {data.categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="workflow-step-label">Texte ajouté à la task squelette</div>
-              <div className="form__row">
-                <select
-                  className="select select--roomy"
-                  value={normalizeTaskSectionId(snippetDraft.taskSectionId)}
-                  onChange={(event) =>
-                    setSnippetDraft((prev) => ({
-                      ...prev,
-                      taskSectionId: event.target.value as TaskSectionId,
-                    }))
-                  }
-                >
-                  {TASK_SECTION_IDS.map((sectionId) => (
-                    <option key={sectionId} value={sectionId}>
-                      {getTaskSectionLabel(sectionId, taskSectionNames)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <textarea
-                className="textarea"
-                placeholder="Texte ajouté à la section choisie du squelette (optionnel)"
-                value={snippetDraft.taskText ?? ''}
-                ref={snippetTaskRef}
-                data-tag-autocomplete-field="true"
-                onFocus={(event) => {
-                  setSnippetActiveField('task')
-                  updateTagSuggestionFromTarget(
-                    'snippet-task',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }}
-                onClick={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-task',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onKeyUp={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'snippet-task',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onChange={(event) => {
-                  const nextValue = event.target.value
-                  setSnippetDraft((prev) => ({ ...prev, taskText: nextValue }))
-                  updateTagSuggestionFromTarget(
-                    'snippet-task',
-                    event.currentTarget,
-                    nextValue,
-                  )
-                }}
-              />
-              {renderTagSuggestions('snippet-task', (tag) =>
-                applySuggestedTag(
-                  'snippet-task',
-                  snippetTaskRef,
-                  snippetDraft.taskText ?? '',
-                  (next) => setSnippetDraft((prev) => ({ ...prev, taskText: next })),
-                  tag,
-                ),
-              )}
-              <div className="list-item__meta">
-                Si ce champ reste vide, le snippet ne modifie pas la task.
-              </div>
-            </div>
+            <EditorForm
+              main={
+                <>
+                  {renderValidationIssues('snippet', snippetDraftIssues)}
+                  <TokenField
+                    tagFields={tagFields}
+                    fieldId="snippet-title"
+                    label="Nom"
+                    className="input--title"
+                    placeholder="Nom du snippet"
+                    value={snippetDraft.title}
+                    inputRef={snippetTitleRef}
+                    onChange={(title) => setSnippetDraft((prev) => ({ ...prev, title }))}
+                  />
+                  <div className="form__meta">
+                    <label className="form__field">
+                      <span className="form__label">Catégorie</span>
+                      <select
+                        className="select"
+                        value={snippetDraft.categoryId}
+                        onChange={(event) => setSnippetDraft((prev) => ({ ...prev, categoryId: event.target.value }))}
+                      >
+                        {!data.categories.length ? <option value="">Aucune catégorie</option> : null}
+                        {data.categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <TokenField
+                    tagFields={tagFields}
+                    fieldId="snippet-content"
+                    label="Texte du snippet"
+                    multiline
+                    className="textarea--main"
+                    value={snippetDraft.content}
+                    onChange={(content) => setSnippetDraft((prev) => ({ ...prev, content }))}
+                  />
+                </>
+              }
+              side={
+                <section className="form__section">
+                  <h3>Ajout à la S-Task</h3>
+                  <p>Texte ajouté à la tâche en même temps que le snippet. Vide : la tâche ne change pas.</p>
+                  <select
+                    className="select"
+                    aria-label="Section de la tâche"
+                    value={normalizeTaskSectionId(snippetDraft.taskSectionId)}
+                    onChange={(event) =>
+                      setSnippetDraft((prev) => ({ ...prev, taskSectionId: event.target.value as TaskSectionId }))
+                    }
+                  >
+                    {TASK_SECTION_IDS.map((sectionId) => (
+                      <option key={sectionId} value={sectionId}>
+                        {getTaskSectionLabel(sectionId, taskSectionNames)}
+                      </option>
+                    ))}
+                  </select>
+                  <TokenField
+                    tagFields={tagFields}
+                    fieldId="snippet-task"
+                    ariaLabel="Texte ajouté à cette section"
+                    multiline
+                    placeholder="Texte ajouté à cette section"
+                    value={snippetDraft.taskText ?? ''}
+                    onChange={(taskText) => setSnippetDraft((prev) => ({ ...prev, taskText }))}
+                  />
+                </section>
+              }
+            />
           )}
         </div>
       </div>

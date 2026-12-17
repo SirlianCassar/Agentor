@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
 import type { ProductCatalogItem, SparePart } from '../../lib/types'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface SparePartsSettingsProps {
   addProductDraftSparePart: () => void
@@ -100,6 +101,7 @@ export function SparePartsSettings({
             <div className="empty-state">Aucun groupe SKU configuré.</div>
           )}
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
 
       <div className="list-card list-card--form">
@@ -132,17 +134,15 @@ export function SparePartsSettings({
             </div>
           ) : (
             <div className="spare-parts-editor">
-              <input
-                className="input"
-                placeholder="Nom du groupe SKU"
-                value={productDraft.name}
-                onChange={(event) =>
-                  setProductDraft((prev) => ({
-                    ...prev,
-                    name: event.target.value,
-                  }))
-                }
-              />
+              <label className="form__field">
+                <span className="form__label">Nom</span>
+                <input
+                  className="input input--title"
+                  placeholder="Nom du groupe SKU"
+                  value={productDraft.name}
+                  onChange={(event) => setProductDraft((prev) => ({ ...prev, name: event.target.value }))}
+                />
+              </label>
               <label className="check-label spare-parts-editor__product-guide">
                 <input
                   type="checkbox"

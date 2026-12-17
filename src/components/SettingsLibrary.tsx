@@ -1,3 +1,4 @@
+import { ColumnResizer } from '../app/settings/ColumnResizer'
 import { UiIcon } from './UiIcon'
 import { LIBRARY_ALL, LIBRARY_FAVORITES } from '../lib/library'
 
@@ -58,6 +59,7 @@ export function LibraryCategoryRail({
         {favorites !== undefined ? renderEntry(LIBRARY_FAVORITES, '★ Favoris', favorites) : null}
         {entries.map((entry) => renderEntry(entry.id, entry.label, entry.count, entry.color))}
       </div>
+      <ColumnResizer column="rail" label="Largeur des catégories" />
     </nav>
   )
 }

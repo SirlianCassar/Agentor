@@ -44,6 +44,8 @@ export interface CaseKey {
   entity: 'incident'
   id: string
   number?: string
+  // Page of the case in the CRM. Missing from the extensions before 2.0.58.
+  url?: string
 }
 
 export interface ContextCandidate {
@@ -135,9 +137,10 @@ export function resolveContextForCase(
   caseKey = { ...caseKey, number: normalizeRqtNumber(caseKey.number) }
   if (current) current = onlyRqtContext(current)
   if (current && sameCase(current.caseKey, caseKey)) {
-    return caseKey.number && caseKey.number !== current.caseKey.number
-      ? { ...current, caseKey: { ...current.caseKey, number: caseKey.number } }
-      : current
+    const number = caseKey.number ?? current.caseKey.number
+    const url = caseKey.url ?? current.caseKey.url
+    if (number === current.caseKey.number && url === current.caseKey.url) return current
+    return { ...current, caseKey: { ...current.caseKey, ...(number ? { number } : {}), ...(url ? { url } : {}) } }
   }
   return createCaseContext(caseKey, now)
 }

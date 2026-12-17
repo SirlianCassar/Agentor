@@ -12,7 +12,6 @@ export type SettingsTab =
   | 'sTaskCategories'
   | 'fTaskCategories'
   | 'tags'
-  | 'callHistory'
   | 'callTemplate'
   | 'dashboard'
   | 'dashboardPortal'
@@ -104,7 +103,6 @@ export const settingsNavigation: SettingsNavSection[] = [
     icon: 'phone',
     items: [
       { id: 'callTemplate', label: 'Modèle d’appel', description: 'Base injectée à l’ouverture d’un nouvel appel.', icon: 'call' },
-      { id: 'callHistory', label: 'Historique d’appel', description: 'Consultation et copie des derniers appels sauvegardés.', icon: 'history' },
       { id: 'quickLinks', label: 'Liens rapides', description: 'Nom et adresse des boutons en haut à droite.', icon: 'grid' },
     ],
   },

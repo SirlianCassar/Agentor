@@ -56,6 +56,12 @@ function agentorBridgeCaseRecordId() {
   return agentorBridgeRouteParam("id").replace(/[{}]/g, "").trim().toLowerCase();
 }
 
+// Address of the open case, without the rest of the route.
+function agentorBridgeCaseUrl(caseId) {
+  const appId = agentorBridgeRouteParam("appid");
+  return `${window.location.origin}/main.aspx?${appId ? `appid=${appId}&` : ""}pagetype=entityrecord&etn=incident&id=${caseId}`;
+}
+
 function agentorBridgeText(value) {
   return typeof value === "string" ? value.trim() : "";
 }

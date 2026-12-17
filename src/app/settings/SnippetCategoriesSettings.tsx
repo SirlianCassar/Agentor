@@ -6,6 +6,7 @@ import type { SettingsValidationScope } from '../../lib/settingsValidation'
 import type { AppData, Category, Snippet } from '../../lib/types'
 import { categoryColors } from '../../lib/utils'
 import { countLabel } from './countLabel'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface SnippetCategoriesSettingsProps {
   categoryDraft: Category
@@ -93,7 +94,9 @@ export function SnippetCategoriesSettings({
               )}
           />
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
+
       <div className="list-card list-card--form">
         <div className="list-card__header">
           <div className="list-card__tools">
@@ -122,16 +125,16 @@ export function SnippetCategoriesSettings({
           ) : (
             <div className="form">
               {renderValidationIssues('category', categoryDraftIssues)}
-              <div className="workflow-step-label">Nom</div>
-              <input
-                className="input"
-                placeholder="Nom de catégorie"
-                value={categoryDraft.name}
-                onChange={(event) =>
-                  setCategoryDraft((prev) => ({ ...prev, name: event.target.value }))
-                }
-              />
-              <div className="workflow-step-label">Couleur</div>
+              <label className="form__field">
+                <span className="form__label">Nom</span>
+                <input
+                  className="input input--title"
+                  placeholder="Nom de la catégorie"
+                  value={categoryDraft.name}
+                  onChange={(event) => setCategoryDraft((prev) => ({ ...prev, name: event.target.value }))}
+                />
+              </label>
+              <span className="form__label">Couleur</span>
               <div className="color-grid">
                 {categoryColors.map((color) => (
                   <button

@@ -3,6 +3,7 @@
    can be opened again with their drafts. Pure state logic; App holds the live
    working set of the active tab and swaps it in and out. */
 import { normalizeRqtNumber, onlyRqtContext, type CaseContext } from '../context/caseContext'
+import { caseLink } from '../context/caseLink'
 import { createEmptyDraftBoxSlot, type DraftBoxSlot } from './taskDraft'
 
 export const CLOSED_TABS_LIMIT = 10
@@ -10,6 +11,8 @@ export const CLOSED_TABS_LIMIT = 10
 export interface CaseTabKey {
   id: string
   number?: string
+  // Page of the case in the CRM.
+  url?: string
 }
 
 export interface CaseTab {
@@ -160,7 +163,8 @@ export const rememberCaseContext = (state: CaseTabsState, context: CaseContext):
     if (!item.caseKey || item.caseKey.id !== context.caseKey.id) return item
     changed = true
     const number = normalizeRqtNumber(context.caseKey.number) ?? normalizeRqtNumber(item.caseKey.number)
-    return { ...item, context, caseKey: { id: item.caseKey.id, ...(number ? { number } : {}) } }
+    const url = context.caseKey.url ?? item.caseKey.url
+    return { ...item, context, caseKey: { id: item.caseKey.id, ...(number ? { number } : {}), ...(url ? { url } : {}) } }
   }
   const tabs = state.tabs.map(remember)
   const closed = state.closed.map(remember)
@@ -247,7 +251,8 @@ const parseCaseKey = (raw: unknown): CaseTabKey | null => {
   const key = raw as Record<string, unknown> | null | undefined
   if (!key || typeof key !== 'object' || !asString(key.id)) return null
   const number = normalizeRqtNumber(key.number)
-  return { id: asString(key.id), ...(number ? { number } : {}) }
+  const url = caseLink(key.url, key.id)
+  return { id: asString(key.id), ...(number ? { number } : {}), ...(url ? { url } : {}) }
 }
 
 const parseClosed = (raw: unknown, taken: Set<string>): ClosedCaseTab[] => {

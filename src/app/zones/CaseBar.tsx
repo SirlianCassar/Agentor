@@ -24,6 +24,8 @@ export interface CaseBarTab {
   filled: boolean
   // Locked: it has no close button.
   pinned: boolean
+  // Page of the case in the CRM, opened by a double click.
+  link: string
   // No case and no draft: it waits for the next case.
   blank: boolean
 }
@@ -46,6 +48,7 @@ export interface CaseBarProps {
   tags: Record<CaseTagKey, string>
   imports: Record<CaseImportKey, boolean>
   onSelect: (id: string) => void
+  onOpenCase: (url: string) => void
   onAdd: () => void
   onTogglePin: (id: string) => void
   onClose: (id: string) => void
@@ -120,6 +123,7 @@ export function CaseBar({
   tags,
   imports,
   onSelect,
+  onOpenCase,
   onAdd,
   onTogglePin,
   onClose,
@@ -226,6 +230,7 @@ export function CaseBar({
                   className="case-tab__main"
                   title={tab.blank ? 'Le prochain dossier ouvert dans le CRM s’affichera ici' : tab.title}
                   onClick={() => onSelect(tab.id)}
+                  onDoubleClick={() => { if (tab.link) onOpenCase(tab.link) }}
                 >
                   <span className="case-tab__label">{tab.label}</span>
                   {draftDot(tab.filled)}

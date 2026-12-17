@@ -41,6 +41,7 @@ import {
 } from './lib/templateLanguages'
 import { applyProductAliases, normalizeProductAliases, type ProductAlias } from './context/productAliases'
 import { resolveCaseImport, withoutUnimported } from './context/caseContext'
+import { caseLink } from './context/caseLink'
 import {
   resolveCaseTags,
 } from './context/caseTags'
@@ -249,7 +250,7 @@ import { MailtoSettings } from './app/settings/MailtoSettings'
 import { QuickLinksSettings } from './app/settings/QuickLinksSettings'
 import { resolveQuickLinks } from './lib/quickLinks'
 import { CallTemplateSettings } from './app/settings/CallTemplateSettings'
-import { CallHistorySettings } from './app/settings/CallHistorySettings'
+import { ColumnResizer } from './app/settings/ColumnResizer'
 import { SuggestedTagsSettings } from './app/settings/SuggestedTagsSettings'
 import { CaseTagsSettings } from './app/settings/CaseTagsSettings'
 import { CaseImportSettings } from './app/settings/CaseImportSettings'
@@ -263,6 +264,7 @@ import { TemplateCategoriesSettings } from './app/settings/TemplateCategoriesSet
 import { TroubleshootgunSettings } from './app/settings/TroubleshootgunSettings'
 import { MailTemplatesSettings } from './app/settings/MailTemplatesSettings'
 import { SnippetsSettings } from './app/settings/SnippetsSettings'
+import { SettingsHelp } from './app/settings/SettingsHelp'
 import { SnippetCategoriesSettings } from './app/settings/SnippetCategoriesSettings'
 import { RemindersBlock } from './app/dashboards/RemindersBlock'
 import { NotesPanel } from './app/dashboards/NotesPanel'
@@ -373,7 +375,6 @@ function App() {
   const [currentCallMemoryLocked, setCurrentCallMemoryLocked] = useState(false)
   const [selectedCallHistoryId, setSelectedCallHistoryId] = useState<string | null>(null)
   const [callCopied, setCallCopied] = useState(false)
-  const [callHistoryCopiedId, setCallHistoryCopiedId] = useState<string | null>(null)
   const [callEntryId, setCallEntryId] = useState<string | null>(null)
   const [callOpenedAt, setCallOpenedAt] = useState<string | null>(null)
   const [activeDashboardSpareProductId, setActiveDashboardSpareProductId] = useState<
@@ -418,15 +419,6 @@ function App() {
   const [selectedProductCatalogId, setSelectedProductCatalogId] = useState<string | null>(null)
   const [selectedDashboardNewsId, setSelectedDashboardNewsId] = useState<string | null>(null)
   const [productTagsDraftText, setProductTagsDraftText] = useState('')
-  const [snippetActiveField, setSnippetActiveField] = useState<'title' | 'content' | 'task'>(
-    'content',
-  )
-  const [templateActiveField, setTemplateActiveField] = useState<'name' | 'content' | 'task'>(
-    'content',
-  )
-  const [taskTemplateActiveField, setTaskTemplateActiveField] = useState<
-    'name' | 'title' | 'content' | TaskSectionId
-  >('content')
   const [taskDraftSkeletonEnabled, setTaskDraftSkeletonEnabled] = useState(true)
   const [dashboardCalculatorFees, setDashboardCalculatorFees] = useState<DashboardCalculatorFee[]>([])
   const [dashboardCalculatorItems, setDashboardCalculatorItems] = useState<DashboardCalculatorItem[]>(
@@ -500,18 +492,9 @@ function App() {
   const dashboardCalculatorCopyTimeoutRef = useRef<number | null>(null)
   const dashboardDecorationCopyTimeoutRef = useRef<number | null>(null)
   const callCopyTimeoutRef = useRef<number | null>(null)
-  const callHistoryCopyTimeoutRef = useRef<number | null>(null)
   const snippetTitleRef = useRef<HTMLInputElement>(null)
-  const snippetContentRef = useRef<HTMLTextAreaElement>(null)
-  const snippetTaskRef = useRef<HTMLTextAreaElement>(null)
   const templateNameRef = useRef<HTMLInputElement>(null)
-  const templateContentRef = useRef<HTMLTextAreaElement>(null)
-  const templateTaskRef = useRef<HTMLTextAreaElement>(null)
-  const callTemplateRef = useRef<HTMLTextAreaElement>(null)
   const taskTemplateNameRef = useRef<HTMLInputElement>(null)
-  const taskTemplateTitleRef = useRef<HTMLInputElement>(null)
-  const taskTemplateContentRef = useRef<HTMLTextAreaElement>(null)
-  const taskTemplateSectionRefs = useRef<Array<HTMLTextAreaElement | null>>([])
   const dashboardNewsContentRef = useRef<HTMLTextAreaElement>(null)
   const callModalBackdropPointerDownRef = useRef(false)
 
@@ -920,9 +903,6 @@ function App() {
       }
       if (callCopyTimeoutRef.current !== null) {
         window.clearTimeout(callCopyTimeoutRef.current)
-      }
-      if (callHistoryCopyTimeoutRef.current !== null) {
-        window.clearTimeout(callHistoryCopyTimeoutRef.current)
       }
     }
   }, [])
@@ -1596,6 +1576,7 @@ function App() {
     },
     [activeTagSuggestions, tagSuggestionState],
   )
+  const tagFields = { applySuggestedTag, renderTagSuggestions, updateTagSuggestionFromTarget }
   const handleAddPredefinedTag = useCallback(() => {
     const tag = normalizePredefinedTag(predefinedTagDraft)
     if (!tag) {
@@ -2192,82 +2173,6 @@ function App() {
   const taskTemplateKind = normalizeTaskTemplateKind(taskDraft)
   const taskTemplateSections = normalizeTaskTemplateSections(taskDraft)
 
-  const insertSnippetToken = (token: string) => {
-    if (snippetActiveField === 'title') {
-      insertTokenAtCursor(snippetTitleRef, snippetDraft.title, (next) =>
-        setSnippetDraft((prev) => ({ ...prev, title: next })),
-      token)
-      return
-    }
-    if (snippetActiveField === 'task') {
-      insertTokenAtCursor(snippetTaskRef, snippetDraft.taskText ?? '', (next) =>
-        setSnippetDraft((prev) => ({ ...prev, taskText: next })),
-      token)
-      return
-    }
-    insertTokenAtCursor(snippetContentRef, snippetDraft.content, (next) =>
-      setSnippetDraft((prev) => ({ ...prev, content: next })),
-    token)
-  }
-
-  const insertTemplateToken = (token: string) => {
-    if (templateActiveField === 'name') {
-      insertTokenAtCursor(templateNameRef, templateDraft.name, (next) =>
-        setTemplateDraft((prev) => ({ ...prev, name: next })),
-      token)
-      return
-    }
-    if (templateActiveField === 'task' && templateUsesCustomTask && !templateDraft.taskOptional) {
-      insertTokenAtCursor(templateTaskRef, templateDraft.taskText ?? '', (next) =>
-        setTemplateDraft((prev) => ({ ...prev, taskText: next })),
-      token)
-      return
-    }
-    insertTokenAtCursor(templateContentRef, templateDraft.content, (next) =>
-      setTemplateDraft((prev) => ({ ...prev, content: next })),
-    token)
-  }
-
-  const insertTaskTemplateToken = (token: string) => {
-    if (taskTemplateActiveField === 'name') {
-      insertTokenAtCursor(taskTemplateNameRef, taskDraft.name, (next) =>
-        setTaskDraft((prev) => ({ ...prev, name: next })),
-      token)
-      return
-    }
-    if (taskTemplateActiveField === 'title') {
-      insertTokenAtCursor(taskTemplateTitleRef, taskDraft.taskTitle ?? '', (next) =>
-        setTaskDraft((prev) => ({ ...prev, taskTitle: next })),
-      token)
-      return
-    }
-    if (taskTemplateActiveField !== 'content') {
-      const sectionIndex = getTaskSectionIndex(taskTemplateActiveField)
-      insertTokenAtCursor(
-        { current: taskTemplateSectionRefs.current[sectionIndex] },
-        taskTemplateSections[sectionIndex] ?? '',
-        (next) =>
-          setTaskDraft((prev) => {
-            const nextSections = normalizeTaskTemplateSections(prev)
-            nextSections[sectionIndex] = next
-            return { ...prev, taskSections: nextSections }
-          }),
-        token,
-      )
-      return
-    }
-    insertTokenAtCursor(
-      taskTemplateContentRef,
-      taskDraft.content,
-      (next) => setTaskDraft((prev) => ({ ...prev, content: next })),
-      token,
-    )
-  }
-
-  const insertCallTemplateToken = (token: string) => {
-    insertTokenAtCursor(callTemplateRef, callTemplate, updateCallTemplate, token, true)
-  }
-
   const taskHeadingProtectedRanges = useMemo(
     () =>
       taskDraftSkeletonEnabled
@@ -2705,28 +2610,6 @@ function App() {
     }
     return () => channel.close()
   }, [isSecondaryWindow, taskSectionNames, updateTaskDraft])
-
-  const insertTokenAtCursor = (
-    ref: RefObject<HTMLInputElement | HTMLTextAreaElement>,
-    value: string,
-    setValue: (next: string) => void,
-    token: string,
-    normalizeInsertedValue = false,
-  ) => {
-    const target = ref.current
-    const start = target?.selectionStart ?? value.length
-    const end = target?.selectionEnd ?? value.length
-    const rawNext = `${value.slice(0, start)}${token}${value.slice(end)}`
-    const next = normalizeInsertedValue ? normalizeTokenSpacing(rawNext) : rawNext
-    setValue(next)
-    requestAnimationFrame(() => {
-      const pos = normalizeInsertedValue
-        ? normalizeDraftWithCursor(rawNext, start + token.length).cursor
-        : start + token.length
-      target?.setSelectionRange(pos, pos)
-      target?.focus()
-    })
-  }
 
   // Puts text into the mail at the cursor: on its own line or inside the
   // current one, following the insert mode chosen in the mail header.
@@ -3267,23 +3150,6 @@ function App() {
 
     setCallCopied(true)
     callCopyTimeoutRef.current = window.setTimeout(() => setCallCopied(false), 1600)
-  }
-
-  const handleCopyHistoryCall = async (id: string, content: string) => {
-    const value = content.trim()
-    if (!value) return
-    if (callHistoryCopyTimeoutRef.current !== null) {
-      window.clearTimeout(callHistoryCopyTimeoutRef.current)
-    }
-    const didCopy = await copyText(value)
-    if (!didCopy) {
-      setToast('Copie impossible.')
-      return
-    }
-    setCallHistoryCopiedId(id)
-    callHistoryCopyTimeoutRef.current = window.setTimeout(() => {
-      setCallHistoryCopiedId((current) => (current === id ? null : current))
-    }, 1600)
   }
 
   const syncDashboardProductsForCatalogProduct = (
@@ -4276,11 +4142,17 @@ function App() {
           const filled = isWorkspaceFilled(tab.id === caseTabs.activeId ? snapshotWorkspace() : tab.workspace)
           const fields = caseForTab(tab, activeCase)?.fields
           const label = caseTabLabel(tab.caseKey, filled)
+          // Tabs older than the link: the CRM quick link gives the address.
+          const link = tab.caseKey?.url ?? caseLink(resolvedQuickLinks.find((item) => item.id === 'crm')?.url, tab.caseKey?.id) ?? ''
           return {
             id: tab.id,
             label,
-            title: [label, fields?.caseTitle?.value, fields?.customerName?.value].filter(Boolean).join(' · '),
+            title: [
+              [label, fields?.caseTitle?.value, fields?.customerName?.value].filter(Boolean).join(' · '),
+              link ? 'Double-clic : ouvrir le dossier dans le CRM' : '',
+            ].filter(Boolean).join('\n'),
             filled,
+            link,
             pinned: tab.pinned === true,
             blank: !tab.caseKey && !filled,
           }
@@ -4303,6 +4175,7 @@ function App() {
         tags={caseTags}
         imports={caseImport}
         onSelect={(id) => changeCaseTabs((live) => setActiveCaseTab(live, id))}
+        onOpenCase={openLink}
         onAdd={() => changeCaseTabs((live) => openBlankTab(live, isWorkspaceFilled))}
         onTogglePin={(id) => changeCaseTabs((live) => togglePinnedTab(live, id))}
         onClose={(id) => changeCaseTabs((live) => closeCaseTab(live, id, isWorkspaceFilled))}
@@ -4414,11 +4287,13 @@ function App() {
               <button type="button" className="settings__version" title="Mise à jour" onClick={() => openSettingsTab('updates')}>
                 Agentor {APP_VERSION_LABEL}
               </button>
+              <ColumnResizer column="nav" label="Largeur du menu" />
             </aside>
 
             <div className="settings__main">
               <header className="settings__head">
                 <h2>{settingsTabTitle}</h2>
+                <SettingsHelp key={editTab} tab={editTab} title={settingsTabTitle} />
                 <button type="button" className="settings__close" title="Fermer" aria-label="Fermer les paramètres" onClick={() => setEditOpen(false)}>
                   <UiIcon name="close" weight="bold" />
                 </button>
@@ -4439,41 +4314,36 @@ function App() {
 
             {editTab === 'snippets' ? (
               <SnippetsSettings
-                applySuggestedTag={applySuggestedTag} beginNewSnippetDraft={beginNewSnippetDraft}
+                tagFields={tagFields} beginNewSnippetDraft={beginNewSnippetDraft}
                 categoryIdSet={categoryIdSet} clearSettingsValidationTouched={clearSettingsValidationTouched}
                 data={data} deleteSnippet={deleteSnippet} editSnippetCategoryId={editSnippetCategoryId}
                 editSnippets={editSnippets} handleSnippetReorder={handleSnippetReorder}
-                handleSnippetSave={handleSnippetSave} insertSnippetToken={insertSnippetToken}
+                handleSnippetSave={handleSnippetSave}
                 isSnippetSelectionEmpty={isSnippetSelectionEmpty} openSettingsTab={openSettingsTab}
-                renderIssueBadge={renderIssueBadge} renderTagSuggestions={renderTagSuggestions}
+                renderIssueBadge={renderIssueBadge}
                 renderValidationIssues={renderValidationIssues} selectedSnippetId={selectedSnippetId}
                 setEditSnippetCategoryId={setEditSnippetCategoryId} setLibraryFilter={setLibraryFilter}
-                setSelectedSnippetId={setSelectedSnippetId} setSnippetActiveField={setSnippetActiveField}
-                setSnippetDraft={setSnippetDraft} snippetContentRef={snippetContentRef}
-                snippetDraft={snippetDraft} snippetDraftIssues={snippetDraftIssues} snippetQuery={snippetQuery}
-                snippetTaskRef={snippetTaskRef} snippetTitleRef={snippetTitleRef}
+                setSelectedSnippetId={setSelectedSnippetId}
+                setSnippetDraft={setSnippetDraft}
+                snippetDraft={snippetDraft} snippetDraftIssues={snippetDraftIssues} snippetQuery={snippetQuery} snippetTitleRef={snippetTitleRef}
                 taskSectionNames={taskSectionNames}
-                updateTagSuggestionFromTarget={updateTagSuggestionFromTarget}
               />
             ) : null}
 
             {editTab === 'templates' ? (
               <MailTemplatesSettings
-                applySuggestedTag={applySuggestedTag} beginNewTemplateDraft={beginNewTemplateDraft}
+                tagFields={tagFields} beginNewTemplateDraft={beginNewTemplateDraft}
                 clearSettingsValidationTouched={clearSettingsValidationTouched} data={data}
-                deleteTemplate={deleteTemplate} handleTemplateSave={handleTemplateSave}
-                insertTemplateToken={insertTemplateToken} isTemplateSelectionEmpty={isTemplateSelectionEmpty}
+                deleteTemplate={deleteTemplate} handleTemplateSave={handleTemplateSave} isTemplateSelectionEmpty={isTemplateSelectionEmpty}
                 libraryTemplates={libraryTemplates} mailTemplateCategories={mailTemplateCategories}
-                openSettingsTab={openSettingsTab} renderIssueBadge={renderIssueBadge}
-                renderTagSuggestions={renderTagSuggestions} renderValidationIssues={renderValidationIssues}
+                openSettingsTab={openSettingsTab} renderIssueBadge={renderIssueBadge} renderValidationIssues={renderValidationIssues}
                 selectedTemplateId={selectedTemplateId} setData={setData} setLibraryFilter={setLibraryFilter}
-                setSelectedTemplateId={setSelectedTemplateId} setTemplateActiveField={setTemplateActiveField}
+                setSelectedTemplateId={setSelectedTemplateId}
                 setTemplateDraft={setTemplateDraft} taskSectionNames={taskSectionNames}
-                taskTemplateIdSet={taskTemplateIdSet} templateContentRef={templateContentRef}
+                taskTemplateIdSet={taskTemplateIdSet}
                 templateDraft={templateDraft} templateDraftIssues={templateDraftIssues}
                 templateFilter={templateFilter} templateNameRef={templateNameRef}
-                templateTaskMode={templateTaskMode} templateTaskRef={templateTaskRef}
-                updateTagSuggestionFromTarget={updateTagSuggestionFromTarget}
+                templateTaskMode={templateTaskMode}
               />
             ) : null}
 
@@ -4512,24 +4382,21 @@ function App() {
 
             {editTab === 'sTasks' || editTab === 'fTasks' ? (
               <TaskTemplatesSettings
-                applySuggestedTag={applySuggestedTag} beginNewTaskDraft={beginNewTaskDraft}
+                tagFields={tagFields} beginNewTaskDraft={beginNewTaskDraft}
                 clearSettingsValidationTouched={clearSettingsValidationTouched}
-                deleteTaskTemplate={deleteTaskTemplate} handleTaskTemplateSave={handleTaskTemplateSave}
-                insertTaskTemplateToken={insertTaskTemplateToken} isTaskSelectionEmpty={isTaskSelectionEmpty}
+                deleteTaskTemplate={deleteTaskTemplate} handleTaskTemplateSave={handleTaskTemplateSave} isTaskSelectionEmpty={isTaskSelectionEmpty}
                 libraryTaskTemplates={libraryTaskTemplates} openSettingsTab={openSettingsTab}
-                renderIssueBadge={renderIssueBadge} renderTagSuggestions={renderTagSuggestions}
+                renderIssueBadge={renderIssueBadge}
                 renderValidationIssues={renderValidationIssues} selectedTaskId={selectedTaskId}
                 setData={setData} setLibraryFilter={setLibraryFilter} setSelectedTaskId={setSelectedTaskId}
-                setTaskDraft={setTaskDraft} setTaskTemplateActiveField={setTaskTemplateActiveField}
+                setTaskDraft={setTaskDraft}
                 settingsTaskTemplateCategories={settingsTaskTemplateCategories}
                 settingsTaskTemplateKind={settingsTaskTemplateKind}
                 settingsTaskTemplates={settingsTaskTemplates} taskDraft={taskDraft}
-                taskDraftIssues={taskDraftIssues} taskFilter={taskFilter} taskSectionNames={taskSectionNames}
-                taskTemplateContentRef={taskTemplateContentRef} taskTemplateKind={taskTemplateKind}
-                taskTemplateNameRef={taskTemplateNameRef} taskTemplateSectionRefs={taskTemplateSectionRefs}
-                taskTemplateSections={taskTemplateSections} taskTemplateTitleRef={taskTemplateTitleRef}
+                taskDraftIssues={taskDraftIssues} taskFilter={taskFilter} taskSectionNames={taskSectionNames} taskTemplateKind={taskTemplateKind}
+                taskTemplateNameRef={taskTemplateNameRef}
+                taskTemplateSections={taskTemplateSections}
                 toggleTaskTemplateFavorite={toggleTaskTemplateFavorite}
-                updateTagSuggestionFromTarget={updateTagSuggestionFromTarget}
               />
             ) : null}
 
@@ -4597,19 +4464,9 @@ function App() {
               />
             ) : null}
 
-            {editTab === 'callHistory' ? (
-              <CallHistorySettings
-                callHistoryCopiedId={callHistoryCopiedId} handleCopyHistoryCall={handleCopyHistoryCall}
-                recentCallHistory={recentCallHistory}
-              />
-            ) : null}
-
             {editTab === 'callTemplate' ? (
               <CallTemplateSettings
-                applySuggestedTag={applySuggestedTag} callTemplate={callTemplate}
-                callTemplateRef={callTemplateRef} insertCallTemplateToken={insertCallTemplateToken}
-                renderTagSuggestions={renderTagSuggestions} updateCallTemplate={updateCallTemplate}
-                updateTagSuggestionFromTarget={updateTagSuggestionFromTarget}
+                tagFields={tagFields} callTemplate={callTemplate} updateCallTemplate={updateCallTemplate}
               />
             ) : null}
 

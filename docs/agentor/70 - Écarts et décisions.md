@@ -61,3 +61,13 @@ Décision (demande de Sirlian) : l’onglet principal qui suivait le CRM, avec s
 ## 2026-12-17 — Titres de la S-Task sans triangle
 
 Décision (demande de Sirlian) : le titre d’une section est exactement celui des paramètres. Le « ► » ajouté d’office est retiré, y compris dans les brouillons existants.
+
+## 2026-12-17 — Lien du dossier et pages d’édition
+
+Décision (demande de Sirlian) :
+
+- Chaque onglet garde l’adresse de son dossier, même fermé. Un double-clic sur son titre ouvre la page du CRM.
+- Les boutons T, S et A deviennent Tag, Sélecteur et Ajout : ils se glissent dans le texte avec un aperçu, un clic n’ajoute plus rien.
+- Les pages d’édition ont des colonnes réglables et des zones de texte à la hauteur de leur contenu.
+- Chaque page des paramètres a son aide « ? ».
+- La page Historique d’appel est retirée, la fenêtre d’appel garde son historique.

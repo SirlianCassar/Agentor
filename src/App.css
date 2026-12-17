@@ -175,12 +175,6 @@ select optgroup {
   border-color: var(--border-hover);
 }
 
-.select--roomy {
-  padding: 12px 36px 12px 14px;
-  min-height: 44px;
-  line-height: 1.4;
-}
-
 .input::placeholder,
 .textarea::placeholder {
   color: rgba(160, 156, 178, 0.5);
@@ -199,10 +193,6 @@ select optgroup {
 .textarea {
   min-height: 160px;
   resize: none;
-}
-
-.textarea--tall {
-  min-height: 230px;
 }
 
 .textarea--task-template {
@@ -1733,11 +1723,6 @@ button.ghost.confirm {
   cursor: not-allowed;
 }
 
-.textarea--task-template-section {
-  min-height: 118px;
-  resize: vertical;
-}
-
 @media (max-width: 760px) {
 
 }
@@ -1922,21 +1907,8 @@ button.ghost.confirm {
   padding: 7px 9px;
 }
 
-.select--roomy {
-  min-height: 36px;
-  padding: 8px 30px 8px 10px;
-}
-
 .textarea {
   min-height: 128px;
-}
-
-.textarea--tall {
-  min-height: 184px;
-}
-
-.textarea--call-template {
-  min-height: 440px;
 }
 
 .quick-link img {
@@ -3409,10 +3381,6 @@ button.ghost:focus-visible,
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.textarea--task-template-section {
-  min-height: 96px;
 }
 
 .draft-box-btn__icon-svg {

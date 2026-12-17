@@ -5,6 +5,7 @@ import { SortableList } from '../../components/SortableList'
 import { getTaskTemplatePreviewText } from '../../lib/taskDraft'
 import type { AppData, AppSettings, TaskTemplateCategory, TaskTemplateKind } from '../../lib/types'
 import { countLabel } from './countLabel'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface TaskCategoriesSettingsProps {
   data: AppData
@@ -87,7 +88,9 @@ export function TaskCategoriesSettings({
             )}
           />
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
+
       <div className="list-card list-card--form">
         <div className="list-card__header">
           <div className="list-card__tools">
@@ -117,18 +120,15 @@ export function TaskCategoriesSettings({
         </div>
         <div className="list-card__body">
           <div className="form">
-            <div className="workflow-step-label">Nom</div>
-            <input
-              className="input"
-              value={taskTemplateCategoryDraft.name}
-              placeholder="Nom de catégorie"
-              onChange={(event) =>
-                setTaskTemplateCategoryDraft((prev) => ({
-                  ...prev,
-                  name: event.target.value,
-                }))
-              }
-            />
+            <label className="form__field">
+              <span className="form__label">Nom</span>
+              <input
+                className="input input--title"
+                value={taskTemplateCategoryDraft.name}
+                placeholder="Nom de la catégorie"
+                onChange={(event) => setTaskTemplateCategoryDraft((prev) => ({ ...prev, name: event.target.value }))}
+              />
+            </label>
             {taskTemplateCategoryDraft.id ? (
               <div className="category-snippet-preview">
                 <div className="category-snippet-preview__title">

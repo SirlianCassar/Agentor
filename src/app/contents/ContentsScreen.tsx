@@ -28,6 +28,7 @@ import { matchesLibraryQuery } from '../../lib/library'
 import { TEMPLATE_LANGUAGES, templateLanguageLabel } from '../../lib/templateLanguages'
 import type { AppData, TaskTemplate, TaskTemplateKind } from '../../lib/types'
 import { LibraryItemEditor } from '../zones/LibraryItemEditor'
+import { ColumnResizer } from '../settings/ColumnResizer'
 
 const TYPES: ContentType[] = ['template', 'snippet', 's-task', 'f-task']
 
@@ -359,6 +360,7 @@ export function ContentsScreen({
                   })}
               {!visibleKeys.length ? <p className="contents-list__empty">Rien ici.</p> : null}
             </div>
+            <ColumnResizer column="contents" label="Largeur de la liste" />
           </section>
 
           <section className="contents-editor" aria-label="Élément">

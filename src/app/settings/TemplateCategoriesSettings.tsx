@@ -4,6 +4,7 @@ import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
 import type { AppData, AppSettings, MailTemplateCategory } from '../../lib/types'
 import { countLabel } from './countLabel'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface TemplateCategoriesSettingsProps {
   data: AppData
@@ -73,7 +74,9 @@ export function TemplateCategoriesSettings({
             )}
           />
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
+
       <div className="list-card list-card--form">
         <div className="list-card__header">
           <div className="list-card__tools">
@@ -97,18 +100,15 @@ export function TemplateCategoriesSettings({
         </div>
         <div className="list-card__body">
           <div className="form">
-            <div className="workflow-step-label">Nom</div>
-            <input
-              className="input"
-              value={templateCategoryDraft.name}
-              placeholder="Nom de catégorie"
-              onChange={(event) =>
-                setTemplateCategoryDraft((prev) => ({
-                  ...prev,
-                  name: event.target.value,
-                }))
-              }
-            />
+            <label className="form__field">
+              <span className="form__label">Nom</span>
+              <input
+                className="input input--title"
+                value={templateCategoryDraft.name}
+                placeholder="Nom de la catégorie"
+                onChange={(event) => setTemplateCategoryDraft((prev) => ({ ...prev, name: event.target.value }))}
+              />
+            </label>
             {templateCategoryDraft.id ? (
               <div className="category-snippet-preview">
                 <div className="category-snippet-preview__title">Modèles de cette catégorie</div>

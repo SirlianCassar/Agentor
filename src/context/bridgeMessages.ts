@@ -11,6 +11,7 @@ import {
   type ContextSource,
   type ContextTask,
 } from './caseContext'
+import { caseLink } from './caseLink'
 
 export const BRIDGE_PROTOCOL_VERSION = 1
 const MAX_OBSERVATIONS = 50
@@ -60,7 +61,8 @@ function parseCaseKey(raw: unknown): CaseKey | null {
   const id = normalizeCaseId(raw.id)
   if (!id) return null
   const number = normalizeRqtNumber(raw.number)
-  return { system: 'dynamics', entity: 'incident', id, ...(number ? { number } : {}) }
+  const url = caseLink(raw.url, id)
+  return { system: 'dynamics', entity: 'incident', id, ...(number ? { number } : {}), ...(url ? { url } : {}) }
 }
 
 function parseObservation(raw: unknown): ContextObservation | null {

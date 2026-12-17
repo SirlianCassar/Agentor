@@ -8,6 +8,7 @@ import { buildProcedureMailtoHref } from '../../lib/mailto'
 import type { CustomerPortalCode, CustomerPortalCodeLine, ProcedureMailtoLink } from '../../lib/types'
 import { countLabel } from './countLabel'
 import { SettingToggle } from './settingRows'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface ProceduresSettingsProps {
   addCustomerPortalCodeLine: (procedureId: string, lineSet?: PortalCodeLineSet) => void
@@ -242,18 +243,21 @@ export function ProceduresSettings({
             <div className="empty-state">Aucune procédure.</div>
           )}
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
 
       <div className="list-card list-card--form">
         <div className="list-card__body">
           {procedure ? (
             <div className="form procedure" key={procedure.id}>
-              <span className="workflow-step-label">Nom</span>
-              <input
-                className="input"
-                value={procedure.procedureName}
-                onChange={(event) => updateCustomerPortalProcedure(procedure.id, { procedureName: event.target.value })}
-              />
+              <label className="form__field">
+                <span className="form__label">Nom</span>
+                <input
+                  className="input input--title"
+                  value={procedure.procedureName}
+                  onChange={(event) => updateCustomerPortalProcedure(procedure.id, { procedureName: event.target.value })}
+                />
+              </label>
 
               <div className="procedure__option">
                 <SettingToggle

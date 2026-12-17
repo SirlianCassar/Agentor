@@ -40,7 +40,7 @@ function agentorBridgeMessage(data, task, fetchedAt) {
   const message = {
     protocol: AGENTOR_BRIDGE_PROTOCOL,
     type: "case.observed",
-    caseKey: { id: data.caseId, number: data.caseNumber || undefined },
+    caseKey: { id: data.caseId, number: data.caseNumber || undefined, url: agentorBridgeCaseUrl(data.caseId) },
     observations: agentorBridgeObservations(data, fetchedAt)
   };
   if (task !== undefined) message.lastTask = task;

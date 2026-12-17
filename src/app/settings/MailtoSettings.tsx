@@ -48,56 +48,48 @@ export function MailtoSettings({
                     </button>
                   </header>
                   <div className="mailto-entry__fields">
-                    <input
-                      className="input"
-                      value={link.label}
-                      placeholder="Nom du bouton"
-                      onChange={(event) =>
-                        updateProcedureMailtoLink(link.id, {
-                          label: event.target.value,
-                        })
-                      }
-                    />
-                    <input
-                      className="input"
-                      value={link.to}
-                      placeholder="destinataire@exemple.com, autre@exemple.com"
-                      onChange={(event) =>
-                        updateProcedureMailtoLink(link.id, {
-                          to: event.target.value,
-                        })
-                      }
-                    />
-                    <input
-                      className="input"
-                      value={link.cc ?? ''}
-                      placeholder="CC : copie@exemple.com"
-                      onChange={(event) =>
-                        updateProcedureMailtoLink(link.id, {
-                          cc: event.target.value,
-                        })
-                      }
-                    />
-                    <input
-                      className="input"
-                      value={link.subject ?? ''}
-                      placeholder="Titre du mail"
-                      onChange={(event) =>
-                        updateProcedureMailtoLink(link.id, {
-                          subject: event.target.value,
-                        })
-                      }
-                    />
-                    <textarea
-                      className="textarea textarea--tall"
-                      value={link.body ?? ''}
-                      placeholder="Corps du mail"
-                      onChange={(event) =>
-                        updateProcedureMailtoLink(link.id, {
-                          body: event.target.value,
-                        })
-                      }
-                    />
+                    <label className="form__field">
+                      <span className="form__label">Nom du bouton</span>
+                      <input
+                        className="input"
+                        value={link.label}
+                        onChange={(event) => updateProcedureMailtoLink(link.id, { label: event.target.value })}
+                      />
+                    </label>
+                    <label className="form__field">
+                      <span className="form__label">Titre du mail</span>
+                      <input
+                        className="input"
+                        value={link.subject ?? ''}
+                        onChange={(event) => updateProcedureMailtoLink(link.id, { subject: event.target.value })}
+                      />
+                    </label>
+                    <label className="form__field">
+                      <span className="form__label">Destinataires</span>
+                      <input
+                        className="input"
+                        value={link.to}
+                        placeholder="destinataire@exemple.com, autre@exemple.com"
+                        onChange={(event) => updateProcedureMailtoLink(link.id, { to: event.target.value })}
+                      />
+                    </label>
+                    <label className="form__field">
+                      <span className="form__label">Copie</span>
+                      <input
+                        className="input"
+                        value={link.cc ?? ''}
+                        placeholder="copie@exemple.com"
+                        onChange={(event) => updateProcedureMailtoLink(link.id, { cc: event.target.value })}
+                      />
+                    </label>
+                    <label className="form__field mailto-entry__body">
+                      <span className="form__label">Texte du mail</span>
+                      <textarea
+                        className="textarea"
+                        value={link.body ?? ''}
+                        onChange={(event) => updateProcedureMailtoLink(link.id, { body: event.target.value })}
+                      />
+                    </label>
                   </div>
                 </section>
               ))

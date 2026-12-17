@@ -75,6 +75,11 @@ premier plan) ou `kept` (mise à jour d'une page qui reste ouverte). Seuls les
 deux premiers changent le dossier actif ; un `kept` d'un autre dossier est
 ignoré, sauf s'il est le premier reçu depuis le lancement.
 
+`caseKey.url` est l'adresse du dossier dans le CRM (depuis la 2.0.58).
+Agentor ne garde que l'hôte, l'application et l'identifiant, et refait l'adresse
+lui-même (`src/context/caseLink.ts`) ; un hôte hors de `dynamics.com` est
+refusé. Sans ce champ, l'adresse vient du lien rapide CRM.
+
 ## Sens 2 — application (en place)
 
 Agentor n'a pas de jeton Dataverse : il ne peut rien demander au CRM lui-même.

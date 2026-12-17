@@ -1,12 +1,11 @@
 // Settings › S-Task and F-Task templates.
-import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
-import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import { DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { LibraryCategoryRail, LibrarySearch } from '../../components/SettingsLibrary'
 import { SortableList } from '../../components/SortableList'
 import { countByCategory, type LibraryFilter, mergeSubsetOrder } from '../../lib/library'
 import type { SettingsTab } from '../../lib/settingsNavigation'
 import { getTaskTemplateIssues, type SettingsValidationScope } from '../../lib/settingsValidation'
-import type { TagSuggestionFieldId } from '../../lib/tags'
 import {
   buildStructuredTaskDraftWithTitle,
   buildTaskTemplateContent,
@@ -15,29 +14,27 @@ import {
   normalizeTaskTemplateSections,
   TASK_SECTION_IDS,
 } from '../../lib/taskDraft'
-import type { AppData, TaskSectionId, TaskTemplate, TaskTemplateCategory, TaskTemplateKind } from '../../lib/types'
+import type { AppData, TaskTemplate, TaskTemplateCategory, TaskTemplateKind } from '../../lib/types'
 import { highlightText } from '../../lib/utils'
-import { ADDITION_TOKEN, SELECTOR_TOKEN, TAG_TOKEN } from '../appShared'
+import { ColumnResizer } from './ColumnResizer'
+import { EditorForm, EditorHeader, FavoriteToggle } from './EditorParts'
+import { TokenField, type TagFieldHandlers } from './TokenFields'
 
 export interface TaskTemplatesSettingsProps {
-  applySuggestedTag: (fieldId: TagSuggestionFieldId, ref: RefObject<HTMLInputElement | HTMLTextAreaElement>, value: string, setValue: (next: string) => void, tag: string) => void
   beginNewTaskDraft: (focusField?: boolean, kind?: TaskTemplateKind) => void
   clearSettingsValidationTouched: (scope: SettingsValidationScope) => void
   deleteTaskTemplate: (task: TaskTemplate) => boolean
   handleTaskTemplateSave: () => void
-  insertTaskTemplateToken: (token: string) => void
   isTaskSelectionEmpty: boolean
   libraryTaskTemplates: TaskTemplate[]
   openSettingsTab: (tab: SettingsTab) => void
   renderIssueBadge: (issues: string[]) => JSX.Element | null
-  renderTagSuggestions: (fieldId: TagSuggestionFieldId, onSelect: (tag: string) => void) => JSX.Element | null
   renderValidationIssues: (scope: SettingsValidationScope, issues: string[]) => JSX.Element | null
   selectedTaskId: string | null
   setData: Dispatch<SetStateAction<AppData>>
   setLibraryFilter: (tab: string, patch: Partial<LibraryFilter>) => void
   setSelectedTaskId: Dispatch<SetStateAction<string | null>>
   setTaskDraft: Dispatch<SetStateAction<TaskTemplate>>
-  setTaskTemplateActiveField: Dispatch<SetStateAction<'name' | 'content' | TaskSectionId | 'title'>>
   settingsTaskTemplateCategories: TaskTemplateCategory[]
   settingsTaskTemplateKind: TaskTemplateKind
   settingsTaskTemplates: TaskTemplate[]
@@ -45,35 +42,28 @@ export interface TaskTemplatesSettingsProps {
   taskDraftIssues: string[]
   taskFilter: LibraryFilter
   taskSectionNames: string[]
-  taskTemplateContentRef: RefObject<HTMLTextAreaElement>
+  tagFields: TagFieldHandlers
   taskTemplateKind: TaskTemplateKind
   taskTemplateNameRef: RefObject<HTMLInputElement>
-  taskTemplateSectionRefs: MutableRefObject<(HTMLTextAreaElement | null)[]>
   taskTemplateSections: string[]
-  taskTemplateTitleRef: RefObject<HTMLInputElement>
   toggleTaskTemplateFavorite: (taskId: string) => void
-  updateTagSuggestionFromTarget: (fieldId: TagSuggestionFieldId, target: HTMLInputElement | HTMLTextAreaElement | null, value: string) => void
 }
 
 export function TaskTemplatesSettings({
-  applySuggestedTag,
   beginNewTaskDraft,
   clearSettingsValidationTouched,
   deleteTaskTemplate,
   handleTaskTemplateSave,
-  insertTaskTemplateToken,
   isTaskSelectionEmpty,
   libraryTaskTemplates,
   openSettingsTab,
   renderIssueBadge,
-  renderTagSuggestions,
   renderValidationIssues,
   selectedTaskId,
   setData,
   setLibraryFilter,
   setSelectedTaskId,
   setTaskDraft,
-  setTaskTemplateActiveField,
   settingsTaskTemplateCategories,
   settingsTaskTemplateKind,
   settingsTaskTemplates,
@@ -81,15 +71,14 @@ export function TaskTemplatesSettings({
   taskDraftIssues,
   taskFilter,
   taskSectionNames,
-  taskTemplateContentRef,
+  tagFields,
   taskTemplateKind,
   taskTemplateNameRef,
-  taskTemplateSectionRefs,
   taskTemplateSections,
-  taskTemplateTitleRef,
   toggleTaskTemplateFavorite,
-  updateTagSuggestionFromTarget,
 }: TaskTemplatesSettingsProps) {
+  const isStructured = taskTemplateKind === 's-task'
+
   return (
     <div className="modal__grid modal__grid--library">
       {(() => {
@@ -214,217 +203,71 @@ export function TaskTemplatesSettings({
             }}
           />
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
       <div className="list-card list-card--form">
-        <div className="list-card__header">
-          <div className="list-card__tools">
-            <div className="token-buttons">
-              <button
-                type="button"
-                className="token-btn token-btn--tag"
-                title="Insérer un tag"
-                onClick={() => insertTaskTemplateToken(TAG_TOKEN)}
-              >
-                T
-              </button>
-              <button
-                type="button"
-                className="token-btn token-btn--selector"
-                title="Insérer un sélecteur"
-                onClick={() => insertTaskTemplateToken(SELECTOR_TOKEN)}
-              >
-                S
-              </button>
-              <button
-                type="button"
-                className="token-btn token-btn--addition"
-                title="Insérer un ajout"
-                onClick={() => insertTaskTemplateToken(ADDITION_TOKEN)}
-              >
-                A
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn--ghost btn--small btn--with-icon"
-              onClick={() => beginNewTaskDraft()}
-            >
-              <ButtonIcon name="add" />
-              Nouveau
-            </button>
-            <button
-              type="button"
-              className="btn btn--primary btn--small btn--with-icon"
-              onClick={handleTaskTemplateSave}
-            >
-              <ButtonIcon name="save" />
-              Sauver
-            </button>
-          </div>
-        </div>
+        <EditorHeader tokens={!isTaskSelectionEmpty}>
+          <button type="button" className="btn btn--small" onClick={() => beginNewTaskDraft()}>Nouveau</button>
+          <button type="button" className="btn btn--primary btn--small" onClick={handleTaskTemplateSave}>Sauver</button>
+        </EditorHeader>
         <div className="list-card__body">
           {isTaskSelectionEmpty ? (
-            <div className="empty-state">
-              Choisis un modèle de tâche, ou crée-en un.
-            </div>
+            <div className="empty-state">Choisis une tâche, ou crée-en une.</div>
           ) : (
-            <div className="form">
-              {renderValidationIssues('task', taskDraftIssues)}
-              <div className="workflow-step-label">Nom</div>
-              <input
-                className="input"
-                placeholder={`Nom du template ${taskTemplateKind === 's-task' ? 'S-Task' : 'F-Task'}`}
-                value={taskDraft.name}
-                ref={taskTemplateNameRef}
-                data-tag-autocomplete-field="true"
-                onFocus={(event) => {
-                  setTaskTemplateActiveField('name')
-                  updateTagSuggestionFromTarget(
-                    'task-name',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }}
-                onClick={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'task-name',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onKeyUp={(event) =>
-                  updateTagSuggestionFromTarget(
-                    'task-name',
-                    event.currentTarget,
-                    event.currentTarget.value,
-                  )
-                }
-                onChange={(event) => {
-                  const nextValue = event.target.value
-                  setTaskDraft((prev) => ({ ...prev, name: nextValue }))
-                  updateTagSuggestionFromTarget(
-                    'task-name',
-                    event.currentTarget,
-                    nextValue,
-                  )
-                }}
-              />
-              {renderTagSuggestions('task-name', (tag) =>
-                applySuggestedTag(
-                  'task-name',
-                  taskTemplateNameRef,
-                  taskDraft.name,
-                  (next) => setTaskDraft((prev) => ({ ...prev, name: next })),
-                  tag,
-                ),
-              )}
-              <div className="workflow-step-label">Catégorie</div>
-              <div className="form__row two">
-                <select
-                  className="select select--roomy"
-                  value={
-                    taskDraft.categoryId ??
-                    settingsTaskTemplateCategories[0]?.id ??
-                    ''
-                  }
-                  onChange={(event) =>
-                    setTaskDraft((prev) => ({
-                      ...prev,
-                      categoryId: event.target.value,
-                    }))
-                  }
-                >
-                  {!settingsTaskTemplateCategories.length ? (
-                    <option value="">Aucune catégorie</option>
-                  ) : null}
-                  {settingsTaskTemplateCategories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={`template-favorite-toggle${
-                    taskDraft.favorite ? ' is-active' : ''
-                  }`}
-                  title={
-                    taskDraft.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'
-                  }
-                  aria-label={
-                    taskDraft.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'
-                  }
-                  aria-pressed={Boolean(taskDraft.favorite)}
-                  onClick={() =>
-                    setTaskDraft((prev) => ({
-                      ...prev,
-                      favorite: !prev.favorite,
-                    }))
-                  }
-                >
-                  ★
-                </button>
-              </div>
-              <label className="task-template-visibility-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(taskDraft.hiddenFromLists)}
-                  onChange={(event) =>
-                    setTaskDraft((prev) => ({
-                      ...prev,
-                      hiddenFromLists: event.target.checked,
-                    }))
-                  }
-                />
-                <span>
-                  Masquer des listes de tâches
-                  <small>La tâche reste disponible pour le Troubleshotgun.</small>
-                </span>
-              </label>
-              {taskTemplateKind === 's-task' ? (
+            <EditorForm
+              main={
                 <>
-                  <label
-                    className="workflow-step-label"
-                    htmlFor="task-template-title"
-                  >
-                    Titre de la S-Task
-                  </label>
-                  <input
-                    id="task-template-title"
-                    className="input"
-                    ref={taskTemplateTitleRef}
-                    value={taskDraft.taskTitle ?? ''}
-                    placeholder="Titre affiché au-dessus des sections"
-                    onFocus={() => setTaskTemplateActiveField('title')}
-                    onChange={(event) =>
-                      setTaskDraft((prev) => ({
-                        ...prev,
-                        taskTitle: event.target.value,
-                      }))
-                    }
+                  {renderValidationIssues('task', taskDraftIssues)}
+                  <TokenField
+                    tagFields={tagFields}
+                    fieldId="task-name"
+                    label="Nom"
+                    className="input--title"
+                    placeholder={isStructured ? 'Nom de la S-Task' : 'Nom de la F-Task'}
+                    value={taskDraft.name}
+                    inputRef={taskTemplateNameRef}
+                    onChange={(name) => setTaskDraft((prev) => ({ ...prev, name }))}
                   />
-                  <div className="task-template-sections">
-                    {TASK_SECTION_IDS.map((sectionId, index) => (
-                      <div className="task-template-section" key={sectionId}>
-                        <div className="task-template-section__marker">{index + 1}</div>
-                        <div className="task-template-section__body">
-                          <label
-                            className="workflow-step-label"
-                            htmlFor={`task-template-${sectionId}`}
-                          >
-                            {taskSectionNames[index]}
-                          </label>
+                  <div className="form__meta">
+                    <label className="form__field">
+                      <span className="form__label">Catégorie</span>
+                      <select
+                        className="select"
+                        value={taskDraft.categoryId ?? settingsTaskTemplateCategories[0]?.id ?? ''}
+                        onChange={(event) => setTaskDraft((prev) => ({ ...prev, categoryId: event.target.value }))}
+                      >
+                        {!settingsTaskTemplateCategories.length ? <option value="">Aucune catégorie</option> : null}
+                        {settingsTaskTemplateCategories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <FavoriteToggle
+                      active={Boolean(taskDraft.favorite)}
+                      onToggle={() => setTaskDraft((prev) => ({ ...prev, favorite: !prev.favorite }))}
+                    />
+                  </div>
+                  {isStructured ? (
+                    <>
+                      <TokenField
+                        tagFields={tagFields}
+                        fieldId="task-title"
+                        label="Titre de la S-Task"
+                        placeholder="Affiché au-dessus des sections"
+                        value={taskDraft.taskTitle ?? ''}
+                        onChange={(taskTitle) => setTaskDraft((prev) => ({ ...prev, taskTitle }))}
+                      />
+                      {TASK_SECTION_IDS.map((sectionId, index) => (
+                        <label className="form__field" key={sectionId}>
+                          <span className="form__label">{taskSectionNames[index]}</span>
                           <textarea
-                            id={`task-template-${sectionId}`}
-                            className="textarea textarea--task-template-section"
-                            placeholder={`Contenu de ${taskSectionNames[index]}`}
+                            className="textarea textarea--short"
+                            data-token-field
                             value={taskTemplateSections[index] ?? ''}
-                            ref={(element) => {
-                              taskTemplateSectionRefs.current[index] = element
-                            }}
-                            onFocus={() => setTaskTemplateActiveField(sectionId)}
                             onChange={(event) => {
-                              const value = event.target.value
+                              const { value } = event.target
                               setTaskDraft((prev) => {
                                 const sections = normalizeTaskTemplateSections(prev)
                                 sections[index] = value
@@ -432,54 +275,56 @@ export function TaskTemplatesSettings({
                               })
                             }}
                           />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                        </label>
+                      ))}
+                    </>
+                  ) : (
+                    <TokenField
+                      tagFields={tagFields}
+                      fieldId="task-content"
+                      label="Texte de la F-Task"
+                      multiline
+                      className="textarea--main"
+                      value={taskDraft.content}
+                      onChange={(content) => setTaskDraft((prev) => ({ ...prev, content }))}
+                    />
+                  )}
                 </>
-              ) : (
+              }
+              side={
                 <>
-                  <label
-                    className="workflow-step-label"
-                    htmlFor="task-template-content"
-                  >
-                    Contenu F-Task
-                  </label>
-                  <textarea
-                    id="task-template-content"
-                    className="textarea"
-                    placeholder="Contenu libre du template"
-                    value={taskDraft.content}
-                    ref={taskTemplateContentRef}
-                    onFocus={() => setTaskTemplateActiveField('content')}
-                    onChange={(event) =>
-                      setTaskDraft((prev) => ({
-                        ...prev,
-                        content: event.target.value,
-                      }))
-                    }
-                  />
+                  <section className="form__section">
+                    <h3>Aperçu</h3>
+                    <div
+                      className="form__preview settings-token-preview"
+                      dangerouslySetInnerHTML={{
+                        __html: highlightText(
+                          (isStructured
+                            ? buildStructuredTaskDraftWithTitle(
+                                taskDraft.taskTitle?.trim() ?? '',
+                                taskTemplateSections,
+                                taskSectionNames,
+                              ).trim()
+                            : taskDraft.content.trim()) || 'La tâche apparaîtra ici.',
+                        ),
+                      }}
+                    />
+                  </section>
+                  <section className="form__section">
+                    <h3>Visibilité</h3>
+                    <label className="check-label">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(taskDraft.hiddenFromLists)}
+                        onChange={(event) => setTaskDraft((prev) => ({ ...prev, hiddenFromLists: event.target.checked }))}
+                      />
+                      Masquer des listes de tâches
+                    </label>
+                    <p>Elle reste disponible pour Troubleshotgun.</p>
+                  </section>
                 </>
-              )}
-              <div className="task-template-preview-settings">
-                <div className="task-template-preview-settings__title">Aperçu</div>
-                <div
-                  className="task-template-preview-settings__content settings-token-preview"
-                  dangerouslySetInnerHTML={{
-                    __html: highlightText(
-                      (taskTemplateKind === 's-task'
-                        ? buildStructuredTaskDraftWithTitle(
-                            taskDraft.taskTitle?.trim() ?? '',
-                            taskTemplateSections,
-                            taskSectionNames,
-                          ).trim()
-                        : taskDraft.content.trim()) ||
-                        'Le contenu du template apparaîtra ici.',
-                    ),
-                  }}
-                />
-              </div>
-            </div>
+              }
+            />
           )}
         </div>
       </div>

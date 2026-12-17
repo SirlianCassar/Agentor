@@ -6,6 +6,7 @@ import { formatDashboardNewsDate } from '../../lib/formatting'
 import { linkHost, noteTitle } from '../../lib/notes'
 import { getDashboardNewsIssues, type SettingsValidationScope } from '../../lib/settingsValidation'
 import type { DashboardNewsItem, DashboardNoteKind } from '../../lib/types'
+import { ColumnResizer } from './ColumnResizer'
 
 export interface NewsSettingsProps {
   clearSettingsValidationTouched: (scope: SettingsValidationScope) => void
@@ -110,6 +111,7 @@ export function NewsSettings({
             <div className="empty-state">Aucune note.</div>
           )}
         </div>
+        <ColumnResizer column="list" label="Largeur de la liste" />
       </div>
 
       <div className="list-card list-card--form">
@@ -158,55 +160,56 @@ export function NewsSettings({
                   </button>
                 ))}
               </div>
-              <label className="workflow-step-label" htmlFor="note-title">Titre</label>
-              <input
-                id="note-title"
-                className="input"
-                placeholder="Facultatif"
-                value={dashboardNewsDraft.title}
-                onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, title: event.target.value }))}
-              />
-              {kind === 'note' ? (
-                <>
-                  <label className="workflow-step-label" htmlFor="note-date">Date</label>
+              <div className="form__meta">
+                <label className="form__field">
+                  <span className="form__label">Titre</span>
                   <input
-                    id="note-date"
-                    className="input"
-                    type="date"
-                    value={dashboardNewsDraft.date}
-                    onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, date: event.target.value }))}
+                    className="input input--title"
+                    placeholder="Facultatif"
+                    value={dashboardNewsDraft.title}
+                    onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, title: event.target.value }))}
                   />
-                </>
-              ) : null}
-              <label className="workflow-step-label" htmlFor="note-content">{contentLabels[kind]}</label>
-              {kind === 'note' ? (
-                <div className="news-color-toolbar" role="group" aria-label="Couleur du texte choisi">
-                  {(['1', '2', '3'] as const).map((colorId) => (
-                    <button
-                      key={colorId}
-                      className={`token-btn news-color-btn news-color-btn--${colorId}`}
-                      type="button"
-                      title="Colorer le texte choisi"
-                      onClick={() => insertDashboardNewsColorTag(colorId)}
-                    >
-                      A
-                    </button>
-                  ))}
+                </label>
+                {kind === 'note' ? (
+                  <label className="form__field form__field--short">
+                    <span className="form__label">Date</span>
+                    <input
+                      className="input"
+                      type="date"
+                      value={dashboardNewsDraft.date}
+                      onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, date: event.target.value }))}
+                    />
+                  </label>
+                ) : null}
+              </div>
+              <div className="form__field">
+                <div className="form__label-row">
+                  <label className="form__label" htmlFor="note-content">{contentLabels[kind]}</label>
+                  {kind === 'note' ? (
+                    <div className="news-color-toolbar" role="group" aria-label="Couleur du texte choisi">
+                      {(['1', '2', '3'] as const).map((colorId) => (
+                        <button
+                          key={colorId}
+                          className={`token-btn news-color-btn news-color-btn--${colorId}`}
+                          type="button"
+                          title="Colorer le texte choisi"
+                          onClick={() => insertDashboardNewsColorTag(colorId)}
+                        >
+                          A
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              <textarea
-                ref={dashboardNewsContentRef}
-                id="note-content"
-                className={`textarea${kind === 'link' ? '' : ' textarea--tall'}`}
-                placeholder={kind === 'link' ? 'https://' : ''}
-                value={dashboardNewsDraft.content}
-                onChange={(event) =>
-                  setDashboardNewsDraft((prev) => ({
-                    ...prev,
-                    content: event.target.value,
-                  }))
-                }
-              />
+                <textarea
+                  ref={dashboardNewsContentRef}
+                  id="note-content"
+                  className={`textarea ${kind === 'link' ? 'textarea--short' : 'textarea--main'}`}
+                  placeholder={kind === 'link' ? 'https://' : ''}
+                  value={dashboardNewsDraft.content}
+                  onChange={(event) => setDashboardNewsDraft((prev) => ({ ...prev, content: event.target.value }))}
+                />
+              </div>
             </div>
           )}
         </div>

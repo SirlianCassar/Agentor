@@ -234,4 +234,18 @@ describe('case tabs', () => {
     expect(parsed.tabs[0].workspace.taskBoxes).toHaveLength(2)
     expect(ids(parsed.closed)).toEqual(['h'])
   })
+
+  it('keeps the CRM link of open and closed tabs', () => {
+    const id = '11111111-2222-4333-8444-555555555555'
+    const url = `https://exemple.crm4.dynamics.com/main.aspx?pagetype=entityrecord&etn=incident&id=${id}`
+    const received = context(id, 'RQT-1')
+    received.caseKey.url = url
+    let state = rememberCaseContext(show(createCaseTabsState(), id), received)
+    expect(activeCaseTab(state).caseKey?.url).toBe(url)
+    // An older extension does not send it.
+    state = rememberCaseContext(state, context(id, 'RQT-1'))
+    expect(parseCaseTabs(JSON.parse(serializeCaseTabs(state))).tabs[0].caseKey?.url).toBe(url)
+    const closed = parseCaseTabs(JSON.parse(serializeCaseTabs(close(state, id)))).closed[0]
+    expect(closed.caseKey?.url).toBe(url)
+  })
 })
