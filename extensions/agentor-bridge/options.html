@@ -2,50 +2,45 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>Agentor Bridge</title>
+  <link rel="icon" href="assets/icons/bridge-32.png">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <main class="page">
-    <header class="page-header">
-      <h1>Agentor Bridge</h1>
-      <p>Relie le CRM Dynamics à Agentor sur ce poste. Rien ne sort de la machine : l’extension parle à Agentor sur 127.0.0.1, avec un jeton d’appairage.</p>
-    </header>
+    <h1>Agentor Bridge</h1>
+    <p class="page__intro">Envoie à Agentor le dossier ouvert dans le CRM. Tout reste sur ce poste.</p>
 
-    <form id="bridgeForm" class="card">
-      <h2>Connexion</h2>
-      <p class="card-desc">Agentor doit être ouvert, avec le pont activé dans ses paramètres.</p>
+    <form id="bridgeForm">
+      <label class="row">
+        <span>
+          <strong>Envoyer le dossier ouvert</strong>
+          <small>Numéro, titre, produit, coordonnées du client et dernière tâche. Cet envoi n’écrit rien dans le CRM.</small>
+        </span>
+        <input id="bridgeEnabled" class="switch" type="checkbox" role="switch">
+      </label>
 
-      <div class="row">
-        <div>
-          <div class="row-title">Envoyer le dossier ouvert</div>
-          <div class="row-desc">Numéro, titre, date de création, produit, numéro de série, date d’achat, client, pays et dernière tâche. Rien n’est écrit dans le CRM.</div>
-        </div>
-        <label class="switch"><input id="bridgeEnabled" type="checkbox" aria-label="Envoyer le dossier ouvert"><span class="track"></span></label>
-      </div>
+      <label class="row">
+        <span>
+          <strong>Jeton d’appairage</strong>
+          <small>À copier dans Agentor, Paramètres › Agentor Bridge.</small>
+        </span>
+        <input id="bridgeToken" class="input" type="password" autocomplete="off" spellcheck="false">
+      </label>
 
-      <div class="row">
-        <div>
-          <div class="row-title">Jeton d’appairage</div>
-          <div class="row-desc">À copier depuis Agentor › Paramètres › Connexions. Il reste sur ce poste et n’est jamais synchronisé.</div>
-        </div>
-        <input id="bridgeToken" class="text-input" type="password" autocomplete="off" spellcheck="false">
-      </div>
+      <label class="row">
+        <span>
+          <strong>Port</strong>
+          <small>Le même que dans Agentor, 32100 par défaut.</small>
+        </span>
+        <input id="bridgePort" class="input input--port" type="number" min="1024" max="65535" value="32100">
+      </label>
 
-      <div class="row">
-        <div>
-          <div class="row-title">Port</div>
-          <div class="row-desc">Le même que dans Agentor. 32100 par défaut.</div>
-        </div>
-        <input id="bridgePort" class="text-input port-input" type="number" min="1024" max="65535" value="32100">
-      </div>
-
-      <div class="row row-actions">
+      <div class="actions">
+        <button type="submit" class="button button--main">Enregistrer</button>
+        <button id="bridgeTest" type="button" class="button">Tester la connexion</button>
         <p id="bridgeStatus" class="status" role="status" aria-live="polite"></p>
-        <div class="actions">
-          <button type="submit" class="button">Enregistrer</button>
-          <button id="bridgeTest" type="button" class="button">Tester la connexion</button>
-        </div>
       </div>
     </form>
   </main>

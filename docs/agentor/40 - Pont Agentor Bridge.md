@@ -144,6 +144,47 @@ motifs de libellé ou un sélecteur) et les boutons posés dans la page. Il
 s'accrochera au modèle de procédure existant (`CustomerPortalCode`), pas à un
 troisième silo.
 
+## Export de la page active
+
+Pour décrire ce qui n'est pas encore branché — les formulaires du portail en
+premier — il faut savoir ce que la page contient vraiment. Le bouton
+**Exporter la page active** de la fenêtre de l'extension ouvre `export.html`,
+qui injecte deux collecteurs dans l'onglet (`chrome.scripting`, monde de la
+page, pour voir ses globales et `Xrm`) :
+
+- `export/collect-page.js`, dans chaque cadre accessible : URL et paramètres
+  décodés, méta, scripts externes et en ligne, blocs JSON, import map, liens
+  `preload`, ressources chargées et **points d'accès appelés** (Resource
+  Timing), globales propres à la page (comparées à une fenêtre vierge),
+  technologies, modules RequireJS, formulaires, **champs avec leurs libellés
+  et un sélecteur qui les retrouve**, boutons, liens `javascript:`,
+  gestionnaires `on…`, post-backs ASP.NET, tableaux, `<template>` et blocs
+  `text/x-*`, stockage local et de session, noms des cookies, texte visible ;
+- `export/collect-dynamics.js`, dans le cadre principal d'un onglet CRM :
+  contexte Xrm (organisation, version, application, utilisateur, rôles),
+  formulaire ouvert (attributs, valeurs, contrôles, onglets, processus),
+  `WhoAmI`, métadonnées de l'entité (colonnes, relations), enregistrement
+  complet, enregistrements pointés par ses recherches (15 au plus), activités,
+  mails et notes, formulaires de l'entité et `formxml` du formulaire courant
+  (bibliothèques, gestionnaires d'événements, contrôles), vues, **tous les
+  modèles** (par type et langue), ressources web au préfixe de
+  l'organisation, API personnalisées, actions, applications, variables
+  d'environnement, et la liste des requêtes envoyées avec leur statut.
+
+Le JSON (`agentor-bridge.page-export`, version 1) porte aussi une section
+`agentor` : la clé Dataverse de la fiche et, par cadre, un **brouillon de
+`formProfile`** — motif d'URL et champs visibles avec libellés et sélecteur,
+clé Agentor laissée vide. C'est la matière de l'étape 8.
+
+Garde-fous, vérifiés par `check-bridge.mjs` : les collecteurs n'envoient que
+des GET, ne cliquent, ne soumettent ni ne déclenchent rien, et ne touchent ni
+au jeton ni au pont local. Mots de passe, jetons, champs anti-falsification et
+valeurs d'allure secrète sont masqués ; des cookies, seuls les noms. Une case
+« Inclure les valeurs » permet un export de structure seule, sans données
+client. Le téléchargement passe par un lien : pas de permission `downloads`.
+`activeTab` et `scripting` n'affichent pas d'avertissement, la mise à jour ne
+désactive donc pas l'extension.
+
 ## Templates du CRM
 
 Vérifié sur `guillemot.crm4.dynamics.com` le 19/11/2026, requêtes lues avec le

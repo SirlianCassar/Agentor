@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Export de la page</title>
+  <link rel="icon" href="assets/icons/bridge-32.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="page page--wide">
+    <h1>Export de la page</h1>
+    <p class="page__intro">Ce que l’extension peut lire de l’onglet, dans un fichier JSON. Rien n’est modifié dans la page ni dans le CRM, et le fichier reste sur ce poste.</p>
+
+    <div class="export__head">
+      <p id="exportSource" class="export__source">—</p>
+      <p id="exportUrl" class="export__url"></p>
+    </div>
+
+    <label class="row">
+      <span>
+        <strong>Inclure les valeurs</strong>
+        <small>Champs, tableaux, textes et enregistrements du CRM. À désactiver pour un export sans données client.</small>
+      </span>
+      <input id="exportValues" class="switch" type="checkbox" role="switch" checked>
+    </label>
+
+    <div class="actions">
+      <button id="exportDownload" type="button" class="button button--main" disabled>Télécharger</button>
+      <button id="exportCopy" type="button" class="button" disabled>Copier</button>
+      <button id="exportRetry" type="button" class="button">Relancer</button>
+      <p id="exportStatus" class="status" role="status" aria-live="polite">Lecture en cours…</p>
+    </div>
+
+    <div id="exportSummary"></div>
+  </main>
+  <script src="export/collect-page.js"></script>
+  <script src="export/collect-dynamics.js"></script>
+  <script src="export.js"></script>
+</body>
+</html>

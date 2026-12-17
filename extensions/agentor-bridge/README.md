@@ -26,6 +26,21 @@ dépend plus de Cairm et vit désormais dans le dépôt d'Agentor.
   refuse revient avec sa raison, jamais en silence. Voir
   `docs/agentor/40 - Pont Agentor Bridge.md`.
 
+- **Export de la page active.** Bouton « Exporter la page active » dans la
+  fenêtre de l'extension, sur n'importe quel onglet (CRM, Portal ou autre).
+  Il ouvre `export.html`, qui lit l'onglet — tous les cadres accessibles — et
+  produit un JSON à télécharger ou copier : points d'entrée (scripts, modules,
+  import map, gestionnaires en ligne, post-backs ASP.NET), appels réseau
+  observés, variables globales et technologies, formulaires, champs (libellés,
+  sélecteur stable, options), boutons, liens, tableaux, modèles HTML, stockage,
+  texte. Sur le CRM s'y ajoutent le contexte Xrm, le formulaire ouvert, les
+  métadonnées de l'entité, l'enregistrement complet et ses enregistrements
+  liés, les activités, les bibliothèques et gestionnaires du formulaire, les
+  vues, tous les modèles, les ressources web, API et variables
+  d'environnement. Lecture seule (GET uniquement), secrets masqués, rien
+  n'est envoyé à Agentor : le fichier est la seule sortie. Une case retire les
+  valeurs pour un export de structure seule.
+
 ## Identité et appairage
 
 L'extension conserve la clé de manifeste de Cairm +, donc le même identifiant
@@ -46,7 +61,13 @@ node scripts/build-zip.mjs --tag v2.0.51  # archive dans dist/agentor-bridge/
 
 Pour tester : `chrome://extensions` → mode développeur → « Charger l'extension
 non empaquetée » sur ce dossier, puis renseigner le jeton et le port dans les
-réglages de l'extension (ceux d'Agentor sont dans Paramètres › Connexions).
+réglages de l'extension (ceux d'Agentor sont dans Paramètres › Agentor Bridge).
+
+## Pages
+
+La fenêtre, les réglages et l'export partagent `options.css` : mêmes couleurs,
+même police et mêmes contrôles qu'Agentor. Space Grotesk est embarquée dans
+`assets/fonts` avec sa licence (OFL).
 
 ## Version
 

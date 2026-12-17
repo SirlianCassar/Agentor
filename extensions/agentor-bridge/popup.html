@@ -4,19 +4,16 @@
   <meta charset="utf-8">
   <title>Agentor Bridge</title>
   <link rel="stylesheet" href="options.css">
-  <style>
-    body { padding: 16px; min-width: 260px; }
-    .page-header p { margin-bottom: 12px; }
-  </style>
 </head>
-<body>
-  <main class="page">
-    <header class="page-header">
-      <h1>Agentor Bridge</h1>
-      <p id="popupStatus" class="status" role="status" aria-live="polite">Vérification…</p>
-    </header>
-    <button id="popupOptions" type="button" class="button">Ouvrir les réglages</button>
-  </main>
+<body class="popup">
+  <header>
+    <h1>Agentor Bridge</h1>
+    <p id="popupStatus" class="status" role="status" aria-live="polite">Vérification…</p>
+  </header>
+  <nav>
+    <button id="popupExport" type="button">Exporter la page active</button>
+    <button id="popupOptions" type="button">Réglages</button>
+  </nav>
   <script src="popup.js"></script>
 </body>
 </html>

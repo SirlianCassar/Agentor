@@ -1,29 +1,39 @@
-// Generates the extension icons: a blue disc crossed by a light bar (the link
-// between the CRM and Agentor). Run after changing the shape or the colours.
+// Generates the extension icons: Agentor's violet, with two points joined by a
+// line (the CRM and Agentor). Run after changing the shape or the colours.
 import { deflateSync } from "node:zlib";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const OUT_DIR = resolve(import.meta.dirname, "../assets/icons");
 const SIZES = [16, 32, 48, 128];
-const DISC = [47, 111, 208];
-const BAR = [240, 244, 250];
+const GROUND = [122, 43, 224];
+const LINK = [255, 255, 255];
+const SAMPLES = 4;
+
+// Colour at a point of the unit square, or null outside the rounded square.
+function sample(x, y) {
+  const corner = 0.22;
+  const dx = Math.max(Math.abs(x - 0.5) - (0.5 - corner), 0);
+  const dy = Math.max(Math.abs(y - 0.5) - (0.5 - corner), 0);
+  if (Math.hypot(dx, dy) > corner) return null;
+  const onPoint = Math.hypot(Math.abs(x - 0.5) - 0.22, y - 0.5) <= 0.135;
+  const onLine = Math.abs(x - 0.5) <= 0.22 && Math.abs(y - 0.5) <= 0.045;
+  return onPoint || onLine ? LINK : GROUND;
+}
 
 function pixel(size, x, y) {
-  const center = (size - 1) / 2;
-  const dx = x - center;
-  const dy = y - center;
-  const radius = size / 2 - Math.max(1, size / 16);
-  const distance = Math.hypot(dx, dy);
-  if (distance > radius) return [0, 0, 0, 0];
-  const edge = Math.min(1, radius - distance);
-  const barHalf = Math.max(1, size / 10);
-  const pillarHalf = Math.max(1, size / 14);
-  const pillarGap = size / 4;
-  const onBar = Math.abs(dy) <= barHalf / 2;
-  const onPillar = Math.abs(dy) <= barHalf * 1.8 && Math.abs(Math.abs(dx) - pillarGap) <= pillarHalf / 2;
-  const colour = onBar || onPillar ? BAR : DISC;
-  return [...colour, Math.round(255 * edge)];
+  const total = [0, 0, 0];
+  let covered = 0;
+  for (let row = 0; row < SAMPLES; row += 1) {
+    for (let column = 0; column < SAMPLES; column += 1) {
+      const colour = sample((x + (column + 0.5) / SAMPLES) / size, (y + (row + 0.5) / SAMPLES) / size);
+      if (!colour) continue;
+      covered += 1;
+      colour.forEach((value, index) => { total[index] += value; });
+    }
+  }
+  if (!covered) return [0, 0, 0, 0];
+  return [...total.map((value) => Math.round(value / covered)), Math.round((255 * covered) / SAMPLES ** 2)];
 }
 
 function chunk(type, data) {

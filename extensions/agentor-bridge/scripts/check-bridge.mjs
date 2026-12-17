@@ -56,6 +56,24 @@ for (const kind of ["template.harvest", "template.instantiate", "mail.compose"])
 const filler = read("content/form-fill.js");
 assert.ok(!/\.submit\(|requestSubmit\(/.test(filler), "form-fill.js must never submit a form");
 
+// The export of the active tab reads, and only reads: its collectors run in
+// the page's own world, so they never see the token, never call Agentor,
+// never act on the page and only send GET requests to Dataverse.
+const exportPage = read("export.html");
+const collectors = ["export/collect-page.js", "export/collect-dynamics.js"];
+for (const file of [...collectors, "export.js"]) {
+  assert.ok(exportPage.includes(`src="${file}"`), `export.html must load ${file}`);
+  const source = read(file);
+  assert.ok(!source.includes("Bearer") && !source.includes("127.0.0.1"), `${file} must stay away from the local bridge`);
+}
+for (const file of collectors) {
+  const source = read(file);
+  assert.ok(!/\.submit\(|requestSubmit\(|\.click\(|dispatchEvent\(/.test(source), `${file} must not act on the page`);
+  assert.ok(!/method\s*:\s*["'`]?(post|put|patch|delete)/i.test(source) && !/\bbody\s*:/.test(source), `${file} must only send GET requests`);
+}
+assert.ok(manifest.permissions.includes("scripting") && manifest.permissions.includes("activeTab"), "export needs scripting and activeTab");
+assert.ok(!manifest.permissions.includes("downloads"), "the export downloads through a link: no downloads permission");
+
 console.log(
-  "Agentor Bridge OK: manifest, identity, listed files, JavaScript syntax, token isolation, job kinds and no form submit."
+  "Agentor Bridge OK: manifest, identity, listed files, JavaScript syntax, token isolation, job kinds, no form submit and a read-only export."
 );
