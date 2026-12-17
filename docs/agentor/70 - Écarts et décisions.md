@@ -47,3 +47,17 @@ Décision (demande de Sirlian) : la disposition de la v2.0.53 est gardée, seuls
 - Les appels et Troubleshotgun sont des popups déplaçables. Troubleshotgun s’ouvre au bout de la recherche de modèles.
 - Les boutons Produit et Client de la barre du dossier copient les mêmes blocs que Cairm (`src/lib/caseCopy.ts`).
 - L’ancienne fenêtre Procédures et le catalogue en fenêtre sont retirés.
+
+## 2026-12-17 — Un onglet par dossier
+
+Décision (demande de Sirlian) : l’onglet principal qui suivait le CRM, avec ses cinq derniers dossiers, est remplacé par des onglets ordinaires (`src/lib/caseTabs.ts`).
+
+- Le premier dossier ouvert prend l’onglet en attente, chaque autre dossier ouvre le sien. Un dossier n’en remplace jamais un autre, et il n’y a plus de nombre maximal d’onglets.
+- Un onglet se ferme à la main. L’épingle le verrouille : il n’a plus de croix.
+- Le bouton liste, tout à gauche, garde les dix derniers onglets fermés avec leurs brouillons. Les valeurs du client d’un onglet fermé ne sont pas enregistrées sur le disque.
+- Un onglet fermé ne revient que si le dossier est rouvert dans le CRM (`openedAt` plus récent que la fermeture).
+- Anciennes données : l’onglet principal devient un onglet ordinaire, son historique rejoint les onglets fermés, les onglets épinglés restent épinglés.
+
+## 2026-12-17 — Titres de la S-Task sans triangle
+
+Décision (demande de Sirlian) : le titre d’une section est exactement celui des paramètres. Le « ► » ajouté d’office est retiré, y compris dans les brouillons existants.

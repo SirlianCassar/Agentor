@@ -22,9 +22,18 @@ describe('RQT references only', () => {
     expect(result.ok).toBe(true)
     if (!result.ok || result.message.type !== 'case.observed') return
     expect(result.message.caseKey.number).toBe('RQT-123456-ABCD')
+    expect(result.message.sight).toBeUndefined()
     expect(result.message.observations.some((item) => item.key === 'caseNumber')).toBe(false)
     expect(result.message.observations.find((item) => item.key === 'productName')?.value).toBe('T598')
     expect(fillTemplateFromContext('<DOSSIER>', createCaseContext(result.message.caseKey, at)).text).toBe('RQT-123456-ABCD')
+  })
+  it('reads why the page sends its case, and nothing else', () => {
+    const message = (sight: unknown) => {
+      const result = parseBridgeMessage({ protocol: 1, type: 'case.observed', caseKey: key, observations: [], sight })
+      return result.ok && result.message.type === 'case.observed' ? result.message.sight : 'refused'
+    }
+    expect(message('kept')).toBe('kept')
+    expect(message('other')).toBeUndefined()
   })
   it('cleans CAS numbers in saved contexts and pinned tabs', () => {
     const saved = { ...createCaseContext(key, at), caseKey: key, fields: { caseNumber: {value:'CAS-987654',status:'auto' as const,source:'crm' as const,updatedAt:at} } }
@@ -33,7 +42,7 @@ describe('RQT references only', () => {
     expect(clean.fields.caseNumber).toBeUndefined()
     const tabs = parseCaseTabs({ activeId:'a', tabs:[{id:'a',caseKey:{id,number:'CAS-987654'},locked:true,context:saved}] })
     const pinned = tabs.tabs.find((tab) => tab.id === 'a')!
-    expect(caseTabLabel(pinned,1)).toBe('RQT sans numéro')
+    expect(caseTabLabel(pinned.caseKey,false)).toBe('RQT sans numéro')
     expect(pinned.context?.fields.caseNumber).toBeUndefined()
   })
   it('does not overwrite a valid RQT with a later CAS observation', () => {

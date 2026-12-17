@@ -113,7 +113,6 @@ export function TaskFormatSettings({
                 <li key={sectionId} className={`task-format__row${errors[index] ? ' has-error' : ''}`}>
                   <div className="task-format__field">
                     <div className="task-format__field-top">
-                      <span className="task-format__arrow" aria-hidden="true">►</span>
                       <input
                         className="input"
                         aria-label={`Titre de la section ${index + 1}`}

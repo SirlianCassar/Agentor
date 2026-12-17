@@ -9,7 +9,7 @@ export const defaultData: AppData = {
   procedures: [],
   notes: '',
   emailDraft: '',
-  taskDraft: '\n\n► ─ CASE OVERVIEW ─\n\n► ─ TIMELINE ─\n\n► ─ NEXT ─\n\n► ─ NOTES ─',
+  taskDraft: '\n\n─ CASE OVERVIEW ─\n\n─ TIMELINE ─\n\n─ NEXT ─\n\n─ NOTES ─',
   history: [],
   callHistory: [],
   settings: {

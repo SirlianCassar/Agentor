@@ -18,8 +18,8 @@ const names = defaultData.settings.taskSectionNames
 describe('S-Task skeleton', () => {
   it('builds an empty skeleton with two blank lines above the first section', () => {
     const draft = buildStructuredTaskDraft(['', '', '', ''], names)
-    expect(draft.startsWith('\n\n► ─ CASE OVERVIEW ─')).toBe(true)
-    expect(draft.trimEnd().endsWith('► ─ NOTES ─')).toBe(true)
+    expect(draft.startsWith('\n\n─ CASE OVERVIEW ─')).toBe(true)
+    expect(draft.trimEnd().endsWith('─ NOTES ─')).toBe(true)
   })
 
   it('round-trips title and sections', () => {
@@ -32,6 +32,20 @@ describe('S-Task skeleton', () => {
   it('rebuilds a partial structure without losing text', () => {
     const draft = ensureStructuredTaskDraft('texte libre', names)
     expect(parseStructuredTaskDraft(draft, names)[0]).toBe('texte libre')
+  })
+
+  it('writes the titles as they are in the settings', () => {
+    const own = ['Résumé', '► Suivi', 'Ensuite', '* Notes *']
+    const draft = buildStructuredTaskDraft(['a', 'b', '', ''], own)
+    expect(draft).toBe('\n\nRésumé\na\n\n► Suivi\nb\n\nEnsuite\n\n* Notes *\n')
+    expect(ensureStructuredTaskDraft(draft, own)).toBe(draft)
+  })
+
+  it('removes the triangle of older drafts, and keeps their title and text', () => {
+    const old = 'Titre\n\n► ─ CASE OVERVIEW ─\n► à garder\n\n► ─ TIMELINE ─\n\n► ─ NEXT ─\n\n► ─ NOTES ─\n'
+    expect(ensureStructuredTaskDraft(old, names)).toBe(
+      'Titre\n\n─ CASE OVERVIEW ─\n► à garder\n\n─ TIMELINE ─\n\n─ NEXT ─\n\n─ NOTES ─\n',
+    )
   })
 
   it('inserts a fragment in the requested section', () => {
@@ -58,15 +72,15 @@ describe('S-Task skeleton', () => {
 
 describe('structureTaskDraftAtCursor', () => {
   const names = defaultData.settings.taskSectionNames
-  const empty = '\n\n► ─ CASE OVERVIEW ─\n\n► ─ TIMELINE ─\n\n► ─ NEXT ─\n\n► ─ NOTES ─\n'
+  const empty = '\n\n─ CASE OVERVIEW ─\n\n─ TIMELINE ─\n\n─ NEXT ─\n\n─ NOTES ─\n'
 
   it('gives an empty draft the plain skeleton', () => {
-    expect(structureTaskDraftAtCursor('', 0, names)).toEqual({ value: empty, cursor: empty.indexOf('\n\n► ─ TIMELINE') + 1 })
+    expect(structureTaskDraftAtCursor('', 0, names)).toEqual({ value: empty, cursor: empty.indexOf('\n\n─ TIMELINE') + 1 })
   })
 
   it('keeps the empty line the agent typed in a section', () => {
     const typed = empty.replace('OVERVIEW ─\n', 'OVERVIEW ─\n\n')
-    const cursor = typed.indexOf('► ─ TIMELINE') - 1
+    const cursor = typed.indexOf('─ TIMELINE') - 1
     expect(structureTaskDraftAtCursor(typed, cursor, names)).toEqual({ value: typed, cursor })
   })
 

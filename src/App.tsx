@@ -210,24 +210,17 @@ import {
 import { useAppUpdates } from './hooks/useAppUpdates'
 import {
   activeCaseTab,
-  addCaseTab,
-  bindCaseTab,
-  CASE_TABS_LIMIT,
-  canPinMain,
   caseForTab,
-  caseHistoryLabel,
   caseTabLabel,
-  createCaseTab,
-  mainCaseTab,
-  pinMainCase,
-  planCaseReception,
-  recallCaseHistory,
+  closeCaseTab,
+  openBlankTab,
   rememberCaseContext,
+  reopenClosedTab,
   saveTabWorkspace,
   setActiveCaseTab,
-  showCaseInMain,
-  unpinCaseTab,
-  type CaseHistoryEntry,
+  shouldShowCase,
+  showCaseTab,
+  togglePinnedTab,
   type CaseTabsState,
 } from './lib/caseTabs'
 import { CaseBar } from './app/zones/CaseBar'
@@ -2596,74 +2589,18 @@ function App() {
     [caseTabs, snapshotWorkspace],
   )
 
-  // Keeps a change made from the live tabs and puts on screen the working set
-  // of the tab shown afterwards, when it is another one.
-  const commitCaseTabs = useCallback(
-    (live: CaseTabsState, next: CaseTabsState, dropped: CaseHistoryEntry[] = []) => {
+  // Applies a change to the live tabs and puts on screen the working set of the
+  // tab shown afterwards, when it is another one.
+  const changeCaseTabs = useCallback(
+    (change: (live: CaseTabsState) => CaseTabsState) => {
+      const live = liveCaseTabs()
+      const next = change(live)
       setCaseTabs(next)
       const before = activeCaseTab(live)
       const after = activeCaseTab(next)
       if (after.id !== before.id || after.workspace !== before.workspace) restoreWorkspace(after.workspace)
-      if (dropped.length) {
-        setToast(
-          `${CASE_TABS_LIMIT} onglets ouverts, plus de place pour l’épingler : le brouillon de ${dropped.map(caseHistoryLabel).join(', ')} a quitté les derniers dossiers.`,
-        )
-      }
     },
-    [restoreWorkspace],
-  )
-
-  const switchCaseTab = useCallback(
-    (tabId: string) => {
-      if (tabId === caseTabs.activeId || !caseTabs.tabs.some((tab) => tab.id === tabId)) return
-      const live = liveCaseTabs()
-      commitCaseTabs(live, setActiveCaseTab(live, tabId))
-    },
-    [caseTabs, commitCaseTabs, liveCaseTabs],
-  )
-
-  // « + » : a new pinned tab without a case.
-  const openCaseTab = useCallback(() => {
-    if (caseTabs.tabs.length >= CASE_TABS_LIMIT) {
-      setToast(`${CASE_TABS_LIMIT} onglets au maximum : désépingle un dossier terminé.`)
-      return
-    }
-    const live = liveCaseTabs()
-    commitCaseTabs(live, addCaseTab(live, createCaseTab(null)))
-  }, [caseTabs.tabs.length, commitCaseTabs, liveCaseTabs])
-
-  // Sets the main tab's case aside in a new pinned tab.
-  const pinMainTab = useCallback(() => {
-    const live = liveCaseTabs()
-    if (!canPinMain(live, isWorkspaceFilled)) {
-      setToast(
-        live.tabs.length >= CASE_TABS_LIMIT
-          ? `${CASE_TABS_LIMIT} onglets au maximum : désépingle un dossier terminé.`
-          : 'Rien à épingler : l’onglet principal n’a ni dossier ni brouillon.',
-      )
-      return
-    }
-    commitCaseTabs(live, pinMainCase(live))
-  }, [commitCaseTabs, isWorkspaceFilled, liveCaseTabs])
-
-  // A pinned tab goes back into the main tab's last cases, with its draft.
-  const unpinTab = useCallback(
-    (tabId: string) => {
-      const live = liveCaseTabs()
-      const result = unpinCaseTab(live, tabId, isWorkspaceFilled)
-      commitCaseTabs(live, result.state, result.dropped)
-    },
-    [commitCaseTabs, isWorkspaceFilled, liveCaseTabs],
-  )
-
-  // Shows again one of the main tab's last cases.
-  const recallMainCase = useCallback(
-    (index: number) => {
-      const live = liveCaseTabs()
-      const result = recallCaseHistory(live, index, isWorkspaceFilled)
-      commitCaseTabs(live, result.state, result.dropped)
-    },
-    [commitCaseTabs, isWorkspaceFilled, liveCaseTabs],
+    [liveCaseTabs, restoreWorkspace],
   )
 
   useEffect(() => {
@@ -2698,30 +2635,19 @@ function App() {
     if (mainWindow && activeCase) setCaseTabs((prev) => rememberCaseContext(prev, activeCase))
   }, [activeCase, mainWindow])
 
-  // A case opened in the CRM goes to its own tab.
-  const lastArrivedCaseIdRef = useRef<string | null>(null)
+  // A case opened in the CRM goes to its own tab. Each opening is handled once:
+  // the updates that follow never bring back a tab the user left or closed.
+  const lastArrivalRef = useRef('')
   useEffect(() => {
     if (!mainWindow || !loaded || !activeCase) return
-    const caseId = activeCase.caseKey.id
-    if (caseId === lastArrivedCaseIdRef.current) return
-    const caseKey = { id: caseId, number: activeCase.caseKey.number }
-    const main = mainCaseTab(caseTabs)
-    const mainIsEmpty = !isWorkspaceFilled(main.id === caseTabs.activeId ? snapshotWorkspace() : main.workspace)
-    const plan = planCaseReception(caseTabs, caseId, mainIsEmpty, caseContextState.origin)
-    // The case kept from the last session only takes an empty main tab; it never moves away from the tab in use.
-    if (plan.kind === 'defer') return
-    lastArrivedCaseIdRef.current = caseId
-    if (plan.kind === 'switch') switchCaseTab(plan.tabId)
-    else if (plan.kind === 'bind') {
-      const live = liveCaseTabs()
-      commitCaseTabs(live, rememberCaseContext(setActiveCaseTab(bindCaseTab(live, plan.tabId, caseKey), plan.tabId), activeCase))
-    } else if (plan.kind === 'main') {
-      // The main tab changes to the new case; the previous one joins its last cases.
-      const live = liveCaseTabs()
-      const result = showCaseInMain(live, caseKey, isWorkspaceFilled)
-      commitCaseTabs(live, rememberCaseContext(result.state, activeCase), result.dropped)
-    }
-  }, [activeCase, caseContextState.origin, caseTabs, commitCaseTabs, isWorkspaceFilled, liveCaseTabs, loaded, mainWindow, snapshotWorkspace, switchCaseTab])
+    const { origin } = caseContextState
+    const arrival = [origin, activeCase.caseKey.id, activeCase.openedAt].join('|')
+    if (arrival === lastArrivalRef.current) return
+    lastArrivalRef.current = arrival
+    if (!shouldShowCase(liveCaseTabs(), activeCase, origin, isWorkspaceFilled)) return
+    const { id, number } = activeCase.caseKey
+    changeCaseTabs((live) => rememberCaseContext(showCaseTab(live, { id, number }, isWorkspaceFilled), activeCase))
+  }, [activeCase, caseContextState, changeCaseTabs, isWorkspaceFilled, liveCaseTabs, loaded, mainWindow])
 
   const updateCallDraft = useCallback((next: string, cursor?: number) => {
     if (cursor !== undefined) {
@@ -4346,55 +4272,41 @@ function App() {
   return (
     <>
       <CaseBar
-        tabs={caseTabs.tabs.map((tab, index) => {
-          const isActive = tab.id === caseTabs.activeId
-          const context = caseForTab(tab, activeCase)
+        tabs={caseTabs.tabs.map((tab) => {
+          const filled = isWorkspaceFilled(tab.id === caseTabs.activeId ? snapshotWorkspace() : tab.workspace)
+          const fields = caseForTab(tab, activeCase)?.fields
+          const label = caseTabLabel(tab.caseKey, filled)
           return {
             id: tab.id,
-            label: caseTabLabel(tab, index),
-            title: [caseTabLabel(tab, index), context?.fields.caseTitle?.value, context?.fields.customerName?.value]
-              .filter(Boolean)
-              .join(' · '),
-            filled: isActive ? isWorkspaceFilled(snapshotWorkspace()) : isWorkspaceFilled(tab.workspace),
-            bound: Boolean(tab.caseKey),
-            main: tab.main === true,
+            label,
+            title: [label, fields?.caseTitle?.value, fields?.customerName?.value].filter(Boolean).join(' · '),
+            filled,
+            pinned: tab.pinned === true,
+            blank: !tab.caseKey && !filled,
           }
         })}
         activeId={caseTabs.activeId}
-        canAdd={caseTabs.tabs.length < CASE_TABS_LIMIT}
-        canPin={canPinMain(liveCaseTabs(), isWorkspaceFilled)}
-        history={(() => {
-          const main = mainCaseTab(caseTabs)
-          const time = (value: string) => {
-            const date = new Date(value)
-            return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        closedTabs={caseTabs.closed.map((entry) => {
+          const filled = isWorkspaceFilled(entry.workspace)
+          const closedAt = new Date(entry.closedAt)
+          const time = Number.isNaN(closedAt.getTime()) ? '' : closedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          return {
+            label: caseTabLabel(entry.caseKey, filled),
+            detail: [caseForTab(entry, activeCase)?.fields.customerName?.value, time].filter(Boolean).join(' · '),
+            filled,
           }
-          return [
-            {
-              index: null,
-              label: caseTabLabel(main, 0),
-              detail: '',
-              filled: isWorkspaceFilled(main.id === caseTabs.activeId ? snapshotWorkspace() : main.workspace),
-            },
-            ...(main.history ?? []).map((entry, index) => ({
-              index,
-              label: caseHistoryLabel(entry),
-              detail: [caseForTab(entry, activeCase)?.fields.customerName?.value, time(entry.viewedAt)].filter(Boolean).join(' · '),
-              filled: isWorkspaceFilled(entry.workspace),
-            })),
-          ]
-        })()}
+        })}
         caseContext={workingCase}
         boundNumber={activeTab?.caseKey ? activeTab.caseKey.number ?? 'RQT sans numéro' : null}
         available={caseContextState.available}
         bridge={caseContextState.bridge}
         tags={caseTags}
         imports={caseImport}
-        onSelect={switchCaseTab}
-        onAdd={openCaseTab}
-        onPin={pinMainTab}
-        onUnpin={unpinTab}
-        onRecall={recallMainCase}
+        onSelect={(id) => changeCaseTabs((live) => setActiveCaseTab(live, id))}
+        onAdd={() => changeCaseTabs((live) => openBlankTab(live, isWorkspaceFilled))}
+        onTogglePin={(id) => changeCaseTabs((live) => togglePinnedTab(live, id))}
+        onClose={(id) => changeCaseTabs((live) => closeCaseTab(live, id, isWorkspaceFilled))}
+        onReopen={(index) => changeCaseTabs((live) => reopenClosedTab(live, index, isWorkspaceFilled))}
         onCopy={handleCopyContextValue}
         onOpenSettings={() => openSettingsTab('connections')}
         settingsLabel={editButtonLabel}

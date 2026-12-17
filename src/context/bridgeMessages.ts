@@ -28,12 +28,19 @@ export interface TemplateIndex {
   entries: CrmTemplateIndexEntry[]
 }
 
+// Why the page sends its case: it was just opened, its page was just brought to
+// the front, or it is the regular update of a page that stays open.
+export type CaseSight = 'opened' | 'shown' | 'kept'
+const CASE_SIGHTS: CaseSight[] = ['opened', 'shown', 'kept']
+
 export type BridgeMessage =
   | {
       type: 'case.observed'
       caseKey: CaseKey
       observations: ContextObservation[]
       lastTask?: ContextTask | null
+      // Missing from the extensions before 2.0.57.
+      sight?: CaseSight
     }
   | { type: 'case.left'; caseKey: CaseKey }
 
@@ -147,6 +154,7 @@ export function parseBridgeMessage(raw: unknown): BridgeParseResult {
       caseKey,
       observations,
       ...(lastTask !== undefined ? { lastTask } : {}),
+      ...(CASE_SIGHTS.includes(raw.sight as CaseSight) ? { sight: raw.sight as CaseSight } : {}),
     },
   }
 }

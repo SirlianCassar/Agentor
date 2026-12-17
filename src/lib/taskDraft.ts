@@ -74,12 +74,13 @@ export const trimBlankLines = (lines: string[]) => {
   return next.join('\n')
 }
 
-export const getTaskSectionHeading = (index: number, sectionNames: string[]) =>
-  `► ${sectionNames[index]}`
+// The line that opens a section is its title, exactly as written in the settings.
+export const getTaskSectionHeading = (index: number, sectionNames: string[]) => sectionNames[index]
 
 export const simplifyTaskHeading = (value: string) =>
   value
     .replace(/^#+\s*/, '')
+    .replace(/^►\s*/, '')
     .replace(/^\d+[).:-]?\s*/, '')
     .replace(/[:-]\s*$/, '')
     .trim()
@@ -99,12 +100,6 @@ export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]
 
 export const findTaskSectionHeadingIndex = (line: string, sectionNames: string[]) => {
   const trimmed = line.trim()
-  const arrowMatch = trimmed.match(/^►\s*(.*)$/)
-  if (arrowMatch) {
-    const text = arrowMatch[1]
-    const index = sectionNames.findIndex((name) => simplifyTaskHeading(name) === simplifyTaskHeading(text))
-    if (index !== -1) return index
-  }
   const numberedMatch = trimmed.match(/^#+\s*(\d+)[).:-]?\s*(.*)$/)
   if (numberedMatch) {
     const index = Number(numberedMatch[1]) - 1
@@ -126,10 +121,7 @@ export const findInlineTaskSectionHeading = (line: string, sectionNames: string[
   const candidates = [sectionNames, defaultData.settings.taskSectionNames, LEGACY_TASK_SECTION_NAMES]
   for (const names of candidates) {
     for (const [index, name] of names.entries()) {
-      const arrowPattern = new RegExp(`^►\\s*${escapeRegExp(name)}\\s*[:\\-]\\s*(.*)$`, 'i')
-      const arrowMatch = trimmed.match(arrowPattern)
-      if (arrowMatch) return { index, content: arrowMatch[1] ?? '' }
-      const pattern = new RegExp(`^#{0,6}\\s*(?:${index + 1}[\\).:\\-]?\\s*)?${escapeRegExp(name)}\\s*[:\\-]\\s*(.*)$`, 'i')
+      const pattern = new RegExp(`^(?:►\\s*)?#{0,6}\\s*(?:${index + 1}[\\).:\\-]?\\s*)?${escapeRegExp(name)}\\s*[:\\-]\\s*(.*)$`, 'i')
       const match = trimmed.match(pattern)
       if (match) return { index, content: match[1] ?? '' }
     }
@@ -237,7 +229,14 @@ export const ensureTaskTrailingEditableLine = (value: string, sectionNames: stri
   return findTaskSectionHeadingIndex(lastLine, sectionNames) !== -1 ? `${value}\n` : value
 }
 
-export const ensureStructuredTaskDraft = (value: string, sectionNames: string[]) => {
+// Older versions put « ► » before every title of the skeleton.
+const dropLegacyHeadingArrows = (value: string, sectionNames: string[]) =>
+  value.replace(/^►[ \t]*(.+?)[ \t]*$/gm, (line, title: string) =>
+    !sectionNames.includes(line) && sectionNames.includes(title) ? title : line,
+  )
+
+export const ensureStructuredTaskDraft = (draft: string, sectionNames: string[]) => {
+  const value = dropLegacyHeadingArrows(draft, sectionNames)
   if (hasCompleteTaskStructure(value, sectionNames)) {
     return ensureTaskTrailingEditableLine(ensureTaskTitleSpace(value, sectionNames), sectionNames)
   }

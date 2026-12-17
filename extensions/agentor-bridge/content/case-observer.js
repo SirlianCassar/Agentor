@@ -9,6 +9,11 @@ let agentorBridgeReading = false;
 let agentorBridgeLastSignature = "";
 let agentorBridgeLastSentAt = 0;
 let agentorBridgeLastCaseId = "";
+// Why the next message is sent: "opened" when the page has just opened the case,
+// "shown" when it has just come to the front, "kept" for the regular updates.
+// Agentor changes case on the first two only: a page left open behind another
+// one must not bring its case back.
+let agentorBridgeSight = "opened";
 let agentorBridgeTask = { caseId: "", loading: false, value: undefined };
 
 function agentorBridgeObservations(data, fetchedAt) {
@@ -57,14 +62,22 @@ function agentorBridgeRefreshTask(caseId) {
 }
 
 function agentorBridgeSend(message, signature) {
+  const sight = agentorBridgeSight;
+  agentorBridgeSight = "kept";
   // Marked as sent first; a failure clears the mark so the next poll retries.
   agentorBridgeLastSignature = signature;
   agentorBridgeLastSentAt = Date.now();
-  chrome.runtime.sendMessage({ type: "agentor-bridge-case", message }, (response) => {
+  chrome.runtime.sendMessage({ type: "agentor-bridge-case", message: { ...message, sight } }, (response) => {
     if ((chrome.runtime.lastError || !response || !response.ok) && agentorBridgeLastSignature === signature) {
       agentorBridgeLastSignature = "";
+      if (agentorBridgeSight === "kept") agentorBridgeSight = sight;
     }
   });
+}
+
+function agentorBridgeShown() {
+  if (document.hidden) return;
+  if (agentorBridgeSight === "kept") agentorBridgeSight = "shown";
 }
 
 function agentorBridgeForget() {
@@ -74,13 +87,14 @@ function agentorBridgeForget() {
 }
 
 async function agentorBridgePushCase() {
-  if (!agentorBridgeEnabled || agentorBridgeReading || !agentorBridgeIsCasePage()) return;
-  const caseId = agentorBridgeCaseRecordId();
-  if (!caseId) return;
+  if (!agentorBridgeEnabled || agentorBridgeReading) return;
+  const caseId = agentorBridgeIsCasePage() ? agentorBridgeCaseRecordId() : "";
   if (caseId !== agentorBridgeLastCaseId) {
     agentorBridgeLastCaseId = caseId;
     agentorBridgeForget();
+    agentorBridgeSight = "opened";
   }
+  if (!caseId) return;
   agentorBridgeReading = true;
   let data = null;
   try {
@@ -97,7 +111,7 @@ async function agentorBridgePushCase() {
   agentorBridgeRefreshTask(caseId);
   const task = agentorBridgeTask.caseId === caseId ? agentorBridgeTask.value : undefined;
   const signature = JSON.stringify(agentorBridgeMessage(data, task && { ...task, fetchedAt: "" }, ""));
-  if (signature === agentorBridgeLastSignature && Date.now() - agentorBridgeLastSentAt < AGENTOR_BRIDGE_REFRESH_MS) return;
+  if (agentorBridgeSight === "kept" && signature === agentorBridgeLastSignature && Date.now() - agentorBridgeLastSentAt < AGENTOR_BRIDGE_REFRESH_MS) return;
   agentorBridgeSend(agentorBridgeMessage(data, task, new Date().toISOString()), signature);
 }
 
@@ -130,7 +144,12 @@ function agentorBridgeStart() {
     if (area !== "local" || !changes[AGENTOR_BRIDGE_SETTINGS_KEY]) return;
     agentorBridgeApplySettings(changes[AGENTOR_BRIDGE_SETTINGS_KEY].newValue);
   });
-  document.addEventListener("visibilitychange", agentorBridgeSchedule);
+  document.addEventListener("visibilitychange", () => {
+    agentorBridgeShown();
+    agentorBridgeSchedule();
+  });
+  // Two CRM windows side by side are both visible: the one clicked is the one used.
+  window.addEventListener("focus", agentorBridgeShown);
 }
 
 agentorBridgeStart();

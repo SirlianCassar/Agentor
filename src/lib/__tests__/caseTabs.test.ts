@@ -1,255 +1,237 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseContext } from '../../context/caseContext'
 import {
-  addCaseTab,
-  bindCaseTab,
-  CASE_HISTORY_LIMIT,
-  CASE_TABS_LIMIT,
-  canPinMain,
+  activeCaseTab,
   caseForTab,
-  caseHistoryLabel,
   caseTabLabel,
-  createCaseTab,
+  CLOSED_TABS_LIMIT,
+  closeCaseTab,
   createCaseTabsState,
-  mainCaseTab,
+  openBlankTab,
   parseCaseTabs,
-  pinMainCase,
-  planCaseArrival,
-  planCaseReception,
-  recallCaseHistory,
   rememberCaseContext,
+  reopenClosedTab,
   saveTabWorkspace,
   serializeCaseTabs,
   setActiveCaseTab,
-  showCaseInMain,
-  unpinCaseTab,
+  shouldShowCase,
+  showCaseTab,
+  togglePinnedTab,
   type CaseTabsState,
 } from '../caseTabs'
 import { createEmptyDraftBoxSlot, type DraftBoxSlot } from '../taskDraft'
 
-const context = (id: string, number: string, customer = 'Client Fictif'): CaseContext =>
+const context = (id: string, number: string, customer = 'Client Fictif', openedAt = '2026-10-30T00:00:00Z'): CaseContext =>
   ({
     schema: 'agentor.case-context/1',
     caseKey: { system: 'dynamics', entity: 'incident', id, number },
     fields: { customerName: { value: customer, status: 'auto', source: 'crm', updatedAt: '2026-10-30T00:00:00Z' } },
     lastTask: null,
+    openedAt,
     updatedAt: '2026-10-30T00:00:00Z',
   }) as unknown as CaseContext
 
 const withMail = (email: string) => ({ ...createEmptyDraftBoxSlot(), email })
 const isFilled = (slot: DraftBoxSlot) => Boolean(slot.email.trim())
-const main = (state: CaseTabsState) => mainCaseTab(state)
-const boundMain = (key: { id: string; number?: string }) => {
-  const state = createCaseTabsState()
-  return bindCaseTab(state, state.activeId, key)
-}
-const show = (state: CaseTabsState, id: string) => showCaseInMain(state, { id, number: `RQT-${id}` }, isFilled).state
+const show = (state: CaseTabsState, id: string) => showCaseTab(state, { id, number: `RQT-${id}` }, isFilled)
+const write = (state: CaseTabsState, email: string) => saveTabWorkspace(state, state.activeId, withMail(email))
+const close = (state: CaseTabsState, id: string, now?: string) =>
+  closeCaseTab(state, state.tabs.find((tab) => tab.caseKey?.id === id)!.id, isFilled, now)
+const ids = (items: Array<{ caseKey: { id: string } | null }>) => items.map((item) => item.caseKey?.id ?? null)
+const activeCaseId = (state: CaseTabsState) => activeCaseTab(state).caseKey?.id ?? null
 
 describe('case tabs', () => {
-  it('starts with one empty main tab without a case', () => {
+  it('starts with one waiting tab, given to the first case', () => {
     const state = createCaseTabsState()
-    expect(state.tabs).toHaveLength(1)
-    expect(state.tabs[0].main).toBe(true)
-    expect(state.tabs[0].caseKey).toBeNull()
-    expect(caseTabLabel(state.tabs[0], 0)).toBe('Onglet principal')
-    expect(caseTabLabel(createCaseTab(), 1)).toBe('Brouillon 1')
+    expect(ids(state.tabs)).toEqual([null])
+    const shown = show(state, '1')
+    expect(ids(shown.tabs)).toEqual(['1'])
+    expect(shown.activeId).toBe(state.activeId)
   })
 
-  it('gives the empty main tab to the case that arrives', () => {
-    const state = createCaseTabsState()
-    expect(planCaseArrival(state, 'case-a', true)).toEqual({ kind: 'bind', tabId: state.activeId })
-    const bound = bindCaseTab(state, state.activeId, { id: 'case-a', number: 'RQT-1' })
-    expect(caseTabLabel(bound.tabs[0], 0)).toBe('RQT-1')
-  })
-
-  it('changes the main tab to the new case and keeps the previous one in its history', () => {
-    let state = boundMain({ id: 'a' })
-    expect(planCaseArrival(state, 'b', true)).toEqual({ kind: 'main' })
-    state = saveTabWorkspace(state, state.activeId, withMail('Mail pour A'))
-    state = show(state, 'b')
-    expect(state.tabs).toHaveLength(1)
-    expect(main(state).caseKey?.id).toBe('b')
-    expect(main(state).workspace.email).toBe('')
-    expect(main(state).history?.map((entry) => entry.caseKey?.id)).toEqual(['a'])
-    // Coming back to A brings its draft back, B goes into the history.
-    state = show(state, 'a')
-    expect(main(state).workspace.email).toBe('Mail pour A')
-    expect(main(state).history?.map((entry) => entry.caseKey?.id)).toEqual(['b'])
-  })
-
-  it('keeps a draft without a case in the history, but not an empty one', () => {
-    const start = createCaseTabsState()
-    const draft = show(saveTabWorkspace(start, start.activeId, withMail('Note libre')), 'a')
-    expect(main(draft).history).toHaveLength(1)
-    expect(caseHistoryLabel(main(draft).history![0])).toBe('Brouillon sans dossier')
-    const back = recallCaseHistory(draft, 0, isFilled).state
-    expect(main(back).caseKey).toBeNull()
-    expect(main(back).workspace.email).toBe('Note libre')
-    expect(main(back).history?.[0].caseKey?.id).toBe('a')
-    expect(main(show(createCaseTabsState(), 'a')).history).toHaveLength(0)
-  })
-
-  it('remembers the last cases only, and pins a draft pushed out of the history', () => {
-    let state = createCaseTabsState()
-    state = bindCaseTab(state, state.activeId, { id: 'c0' })
-    state = saveTabWorkspace(state, state.activeId, withMail('Brouillon du premier'))
-    for (let index = 1; index <= CASE_HISTORY_LIMIT; index += 1) state = show(state, `c${index}`)
-    expect(main(state).history).toHaveLength(CASE_HISTORY_LIMIT - 1)
-    expect(main(state).history?.map((entry) => entry.caseKey?.id)).toEqual(['c4', 'c3', 'c2', 'c1'])
-    // c0 had a draft: it is now a pinned tab instead of being lost.
-    expect(state.tabs).toHaveLength(2)
-    expect(state.tabs[1].caseKey?.id).toBe('c0')
-    expect(state.tabs[1].workspace.email).toBe('Brouillon du premier')
-    // c1 had none: pushed out quietly.
-    state = show(state, 'c6')
-    expect(state.tabs).toHaveLength(2)
-  })
-
-  it('recalls a case from the history by its position', () => {
-    let state = boundMain({ id: 'a' })
+  it('opens each other case in a new tab and leaves the others alone', () => {
+    let state = write(show(createCaseTabsState(), 'a'), 'Mail pour A')
     state = show(show(state, 'b'), 'c')
-    const recalled = recallCaseHistory(state, 1, isFilled).state
-    expect(main(recalled).caseKey?.id).toBe('a')
-    expect(main(recalled).history?.map((entry) => entry.caseKey?.id)).toEqual(['c', 'b'])
-    expect(recallCaseHistory(state, 9, isFilled).state).toBe(state)
+    expect(ids(state.tabs)).toEqual(['a', 'b', 'c'])
+    expect(activeCaseId(state)).toBe('c')
+    expect(state.tabs[0].workspace.email).toBe('Mail pour A')
+    // A case already open: its tab is shown, nothing is added.
+    const back = show(state, 'a')
+    expect(ids(back.tabs)).toEqual(['a', 'b', 'c'])
+    expect(activeCaseId(back)).toBe('a')
   })
 
-  it('pins the main case into a new tab and empties the main tab', () => {
+  it('never puts a case over a draft without a case', () => {
+    const state = show(write(createCaseTabsState(), 'Note libre'), 'a')
+    expect(ids(state.tabs)).toEqual([null, 'a'])
+    expect(state.tabs[0].workspace.email).toBe('Note libre')
+  })
+
+  it('closes a tab into the closed ones and shows its neighbour', () => {
+    let state = show(show(show(createCaseTabsState(), 'a'), 'b'), 'c')
+    state = close(setActiveCaseTab(state, state.tabs[1].id), 'b')
+    expect(ids(state.tabs)).toEqual(['a', 'c'])
+    expect(activeCaseId(state)).toBe('c')
+    expect(ids(state.closed)).toEqual(['b'])
+    // The last one on the right gives way to the left.
+    expect(activeCaseId(close(state, 'c'))).toBe('a')
+    // Closing a tab in the background keeps the active one.
+    expect(activeCaseId(close(state, 'a'))).toBe('c')
+  })
+
+  it('leaves a waiting tab when the last one is closed, without bringing a case back', () => {
+    const state = close(show(close(show(createCaseTabsState(), 'a'), 'a'), 'b'), 'b')
+    expect(ids(state.tabs)).toEqual([null])
+    expect(ids(state.closed)).toEqual(['b', 'a'])
+    // An empty tab is not worth keeping.
+    expect(ids(closeCaseTab(state, state.activeId, isFilled).closed)).toEqual(['b', 'a'])
+  })
+
+  it('locks a pinned tab', () => {
+    let state = show(createCaseTabsState(), 'a')
+    state = togglePinnedTab(state, state.activeId)
+    expect(close(state, 'a')).toBe(state)
+    expect(ids(close(togglePinnedTab(state, state.activeId), 'a').closed)).toEqual(['a'])
+  })
+
+  it('opens a closed case again with its draft, beside the others', () => {
+    let state = write(show(createCaseTabsState(), 'a'), 'Brouillon A')
+    state = show(show(close(show(state, 'b'), 'a'), 'c'), 'b')
+    const reopened = reopenClosedTab(state, 0, isFilled)
+    expect(ids(reopened.tabs)).toEqual(['b', 'c', 'a'])
+    expect(activeCaseTab(reopened).workspace.email).toBe('Brouillon A')
+    expect(reopened.closed).toEqual([])
+    expect(reopenClosedTab(state, 9, isFilled)).toBe(state)
+    // Opened again from the CRM: the same draft.
+    expect(activeCaseTab(show(state, 'a')).workspace.email).toBe('Brouillon A')
+  })
+
+  it('keeps the last closed tabs only', () => {
     let state = createCaseTabsState()
-    state = rememberCaseContext(bindCaseTab(state, state.activeId, { id: 'a', number: 'RQT-1' }), context('a', 'RQT-1'))
-    state = saveTabWorkspace(state, state.activeId, withMail('À garder'))
-    expect(canPinMain(state, isFilled)).toBe(true)
-    const pinned = pinMainCase(state)
-    expect(pinned.tabs).toHaveLength(2)
-    expect(pinned.activeId).toBe(pinned.tabs[1].id)
-    expect(pinned.tabs[1].caseKey?.id).toBe('a')
-    expect(pinned.tabs[1].workspace.email).toBe('À garder')
-    expect(pinned.tabs[1].context?.fields.customerName?.value).toBe('Client Fictif')
-    expect(main(pinned).caseKey).toBeNull()
-    expect(main(pinned).workspace.email).toBe('')
-    expect(canPinMain(pinned, isFilled)).toBe(false)
-    // The CRM opening the pinned case again goes to its tab, not to the main tab.
-    expect(planCaseArrival(setActiveCaseTab(pinned, main(pinned).id), 'a', true)).toEqual({ kind: 'switch', tabId: pinned.tabs[1].id })
-    // A new case takes the main tab and leaves the pinned one alone.
-    expect(planCaseArrival(pinned, 'b', true)).toEqual({ kind: 'bind', tabId: main(pinned).id })
+    for (let index = 0; index <= CLOSED_TABS_LIMIT; index += 1) state = close(show(state, `c${index}`), `c${index}`)
+    expect(state.closed).toHaveLength(CLOSED_TABS_LIMIT)
+    expect(ids(state.closed)[0]).toBe('c10')
+    expect(ids(state.closed)).not.toContain('c0')
   })
 
-  it('goes back to the main tab when the CRM reopens its case from a pinned tab', () => {
-    let state = boundMain({ id: 'a' })
-    state = addCaseTab(state, createCaseTab({ id: 'b' }))
-    expect(planCaseArrival(state, 'a', false)).toEqual({ kind: 'switch', tabId: main(state).id })
-    expect(planCaseArrival(state, 'b', false)).toEqual({ kind: 'none' })
-  })
-
-  it('unpins a tab into the main history and never removes the main tab', () => {
-    let state = boundMain({ id: 'a' })
-    state = pinMainCase(saveTabWorkspace(state, state.activeId, withMail('Brouillon A')))
-    state = show(state, 'b')
-    const pinnedId = state.tabs[1].id
-    const unpinned = unpinCaseTab(setActiveCaseTab(state, pinnedId), pinnedId, isFilled).state
-    expect(unpinned.tabs).toHaveLength(1)
-    expect(unpinned.activeId).toBe(main(unpinned).id)
-    expect(main(unpinned).history?.[0].caseKey?.id).toBe('a')
-    expect(main(unpinned).history?.[0].workspace.email).toBe('Brouillon A')
-    expect(unpinCaseTab(unpinned, main(unpinned).id, isFilled).state).toBe(unpinned)
-  })
-
-  it('does not pin beyond the tab limit', () => {
-    let state = boundMain({ id: 'm' })
-    for (let index = 1; index < CASE_TABS_LIMIT; index += 1) state = addCaseTab(state, createCaseTab({ id: `p${index}` }))
-    state = setActiveCaseTab(state, main(state).id)
-    expect(canPinMain(state, isFilled)).toBe(false)
-    expect(pinMainCase(state)).toBe(state)
-  })
-
-  it('retries a saved case when Cairm sends it live, without losing the draft', () => {
+  it('uses the waiting tab again for a new draft', () => {
     const state = createCaseTabsState()
-    const first = saveTabWorkspace(state, state.activeId, withMail('Mail en cours'))
-    expect(planCaseReception(first, 'case-a', false, 'stored')).toEqual({ kind: 'defer' })
-    expect(planCaseReception(first, 'case-a', false, 'live')).toEqual({ kind: 'main' })
-    expect(planCaseReception(state, 'case-a', true, 'stored')).toEqual({ kind: 'bind', tabId: state.activeId })
+    expect(openBlankTab(state, isFilled).tabs).toHaveLength(1)
+    const draft = openBlankTab(show(state, 'a'), isFilled)
+    expect(ids(draft.tabs)).toEqual(['a', null])
+    expect(draft.activeId).toBe(draft.tabs[1].id)
+  })
+
+  it('does not bring back a closed case until it is opened again in the CRM', () => {
+    const state = close(show(createCaseTabsState(), 'a'), 'a', '2026-10-30T10:00:00Z')
+    const before = context('a', 'RQT-1', 'X', '2026-10-30T09:00:00Z')
+    const after = context('a', 'RQT-1', 'X', '2026-10-30T11:00:00Z')
+    expect(shouldShowCase(state, before, 'live', isFilled)).toBe(false)
+    expect(shouldShowCase(state, before, 'stored', isFilled)).toBe(false)
+    expect(shouldShowCase(state, after, 'live', isFilled)).toBe(true)
+  })
+
+  it('gives the case of the last session to a waiting tab only', () => {
+    const saved = context('a', 'RQT-1')
+    const state = createCaseTabsState()
+    expect(shouldShowCase(state, saved, 'stored', isFilled)).toBe(true)
+    const busy = write(state, 'Mail en cours')
+    expect(shouldShowCase(busy, saved, 'stored', isFilled)).toBe(false)
+    expect(shouldShowCase(busy, saved, 'live', isFilled)).toBe(true)
+    expect(shouldShowCase(show(state, 'a'), saved, 'stored', isFilled)).toBe(false)
   })
 
   it('uses the live case only for its own tab, else the last values seen', () => {
-    const tab = createCaseTabsState().tabs[0]
-    const liveA = context('case-a', 'RQT-1')
-    const liveB = context('case-b', 'RQT-2')
-    expect(caseForTab({ ...tab, caseKey: { id: 'case-a' } }, liveA)).toBe(liveA)
-    expect(caseForTab({ ...tab, caseKey: { id: 'case-a' } }, liveB)).toBeNull()
-    const remembered = rememberCaseContext({ tabs: [{ ...tab, caseKey: { id: 'case-a' } }], activeId: tab.id }, liveA)
-    expect(remembered.tabs[0].caseKey?.number).toBe('RQT-1')
-    expect(caseForTab(remembered.tabs[0], liveB)).toBe(liveA)
-    expect(caseForTab({ ...tab, caseKey: null }, liveA)).toBeNull()
+    const liveA = context('a', 'RQT-1')
+    const liveB = context('b', 'RQT-2')
+    expect(caseForTab({ caseKey: { id: 'a' } }, liveA)).toBe(liveA)
+    expect(caseForTab({ caseKey: { id: 'a' } }, liveB)).toBeNull()
+    expect(caseForTab({ caseKey: { id: 'a' }, context: liveA }, liveB)).toBe(liveA)
+    expect(caseForTab({ caseKey: null }, liveA)).toBeNull()
   })
 
-  it('keeps the case values of history entries in memory', () => {
-    let state = boundMain({ id: 'a' })
-    state = show(state, 'b')
-    state = rememberCaseContext(state, context('a', 'RQT-7', 'Client A'))
-    expect(main(state).history?.[0].context?.fields.customerName?.value).toBe('Client A')
-    expect(main(state).history?.[0].caseKey?.number).toBe('RQT-7')
-    expect(main(show(state, 'a')).context?.fields.customerName?.value).toBe('Client A')
+  it('remembers the values of a case in its tab, open or closed', () => {
+    const open = rememberCaseContext(showCaseTab(createCaseTabsState(), { id: 'a' }, isFilled), context('a', 'RQT-7', 'Client A'))
+    expect(open.tabs[0].caseKey?.number).toBe('RQT-7')
+    const closed = rememberCaseContext(close(open, 'a'), context('a', 'RQT-7', 'Client B'))
+    expect(closed.closed[0].context?.fields.customerName?.value).toBe('Client B')
+    expect(activeCaseTab(reopenClosedTab(closed, 0, isFilled)).context?.fields.customerName?.value).toBe('Client B')
+    expect(rememberCaseContext(open, context('z', 'RQT-9'))).toBe(open)
   })
 
-  it('saves drafts, case keys and history, case values only for pinned tabs', () => {
-    let state = createCaseTabsState()
-    state = bindCaseTab(state, state.activeId, { id: 'a', number: 'RQT-1' })
-    state = rememberCaseContext(state, context('a', 'RQT-1', 'Nom Client Secret'))
-    state = saveTabWorkspace(state, state.activeId, withMail('Texte'))
-    state = rememberCaseContext(show(state, 'b'), context('b', 'RQT-2', 'Client Épinglé'))
-    state = pinMainCase(state)
+  it('saves the tabs and the closed ones, case values only for open tabs', () => {
+    let state = rememberCaseContext(show(createCaseTabsState(), '1'), context('1', 'RQT-1', 'Nom Client Secret'))
+    state = close(write(state, 'Texte'), '1', '2026-10-30T10:00:00Z')
+    state = rememberCaseContext(show(state, '2'), context('2', 'RQT-2', 'Client Ouvert'))
+    state = togglePinnedTab(state, state.activeId)
     const text = serializeCaseTabs(state)
     expect(text).not.toContain('Nom Client Secret')
-    expect(text).toContain('Client Épinglé')
     const back = parseCaseTabs(JSON.parse(text))
     expect(back.activeId).toBe(state.activeId)
-    expect(main(back).history?.[0].caseKey).toEqual({ id: 'a', number: 'RQT-1' })
-    expect(main(back).history?.[0].workspace.email).toBe('Texte')
-    expect(main(back).history?.[0].context).toBeUndefined()
-    expect(back.tabs[1].context?.fields.customerName?.value).toBe('Client Épinglé')
+    expect(back.tabs[0].pinned).toBe(true)
+    expect(back.tabs[0].context?.fields.customerName?.value).toBe('Client Ouvert')
+    expect(back.closed).toEqual([
+      { caseKey: { id: '1', number: 'RQT-1' }, workspace: withMail('Texte'), closedAt: '2026-10-30T10:00:00Z' },
+    ])
     // A saved context that does not belong to the tab's case is ignored.
     const wrong = JSON.parse(text)
-    wrong.tabs[1].context.caseKey.id = 'other'
-    expect(parseCaseTabs(wrong).tabs[1].context).toBeUndefined()
+    wrong.tabs[0].context.caseKey.id = 'other'
+    expect(parseCaseTabs(wrong).tabs[0].context).toBeUndefined()
   })
 
-  it('turns tabs saved before the main tab into a main tab and pinned tabs', () => {
-    const legacy = {
-      version: 1,
-      activeId: 'two',
+  it('reads the main tab and the pinned tabs of version 2', () => {
+    const state = parseCaseTabs({
+      version: 2,
+      activeId: 'pin',
       tabs: [
-        { id: 'one', caseKey: { id: 'a', number: 'RQT-1' }, workspace: { email: 'A' }, locked: true, context: context('a', 'RQT-1', 'Gardé') },
-        { id: 'two', caseKey: { id: 'b' }, workspace: { email: 'B' } },
-        { id: 'three', caseKey: null, workspace: { email: 'C' } },
+        {
+          id: 'main',
+          main: true,
+          caseKey: { id: 'a' },
+          workspace: { email: 'A' },
+          history: [{ caseKey: { id: 'h', number: 'RQT-8' }, workspace: { email: 'H' }, viewedAt: '2026-10-30T10:00:00Z' }, { caseKey: { id: 'b' } }],
+        },
+        { id: 'pin', caseKey: { id: 'b' }, workspace: { email: 'B' } },
+        { id: 'draft', caseKey: null, workspace: { email: 'C' } },
       ],
-    }
-    const state = parseCaseTabs(legacy)
-    expect(state.tabs.map((tab) => tab.id)).toEqual(['two', 'one', 'three'])
-    expect(state.tabs[0].main).toBe(true)
+    })
+    expect(state.tabs.map((tab) => [tab.id, tab.workspace.email, tab.pinned === true])).toEqual([
+      ['main', 'A', false],
+      ['pin', 'B', true],
+      ['draft', 'C', false],
+    ])
+    expect(state.activeId).toBe('pin')
+    expect(ids(state.closed)).toEqual(['h'])
+    expect(state.closed[0]).toMatchObject({ closedAt: '2026-10-30T10:00:00Z', workspace: { email: 'H' } })
+  })
+
+  it('keeps the locked tabs of version 1 pinned', () => {
+    const state = parseCaseTabs({ version: 1, activeId: 'two', tabs: [{ id: 'one', caseKey: { id: 'a' }, locked: true }, { id: 'two' }] })
+    expect(state.tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
     expect(state.activeId).toBe('two')
-    expect(state.tabs[1].context?.fields.customerName?.value).toBe('Gardé')
-    // A locked active tab stays pinned; a new main tab is made.
-    const locked = parseCaseTabs({ ...legacy, activeId: 'one' })
-    expect(locked.tabs).toHaveLength(4)
-    expect(locked.tabs[0].main).toBe(true)
-    expect(locked.tabs[0].caseKey).toBeNull()
-    expect(locked.activeId).toBe('one')
   })
 
   it('names a tab by its RQT number only', () => {
-    expect(caseTabLabel(createCaseTab({ id: 'case-a', number: 'RQT-9' }), 0)).toBe('RQT-9')
-    expect(caseTabLabel(createCaseTab({ id: 'case-a' }), 0)).toBe('RQT sans numéro')
+    expect(caseTabLabel({ id: 'a', number: 'RQT-9' }, false)).toBe('RQT-9')
+    expect(caseTabLabel({ id: 'a' }, false)).toBe('RQT sans numéro')
+    expect(caseTabLabel(null, true)).toBe('Brouillon')
+    expect(caseTabLabel(null, false)).toBe('En attente')
   })
 
   it('reads damaged saved tabs without failing', () => {
     expect(parseCaseTabs(null).tabs).toHaveLength(1)
     expect(parseCaseTabs({ tabs: 'x' }).tabs).toHaveLength(1)
-    const parsed = parseCaseTabs({ version: 2, activeId: 'gone', tabs: [{ id: 'a', main: true, history: [null, { caseKey: { id: 'h' } }, { caseKey: { id: 'h' } }], workspace: { email: 3, taskBoxes: [{ task: 'T' }] } }, { id: 'a' }, null] })
+    const parsed = parseCaseTabs({
+      version: 3,
+      activeId: 'gone',
+      tabs: [{ id: 'a', workspace: { email: 3, taskBoxes: [{ task: 'T' }] } }, { id: 'a' }, null],
+      closed: [null, { caseKey: { id: 'h' } }, { caseKey: { id: 'h' } }],
+    })
     expect(parsed.tabs).toHaveLength(1)
     expect(parsed.activeId).toBe('a')
     expect(parsed.tabs[0].workspace.email).toBe('')
     expect(parsed.tabs[0].workspace.taskBoxes[0].task).toBe('T')
     expect(parsed.tabs[0].workspace.taskBoxes).toHaveLength(2)
-    expect(parsed.tabs[0].history?.map((entry) => entry.caseKey?.id)).toEqual(['h'])
+    expect(ids(parsed.closed)).toEqual(['h'])
   })
 })

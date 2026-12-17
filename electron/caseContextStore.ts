@@ -21,6 +21,8 @@ import fs from 'node:fs'
 // apart from the user's templates and settings, and expires after 12 hours.
 export class CaseContextStore {
   private context: CaseContext | null = null
+  // A case was received since launch.
+  private live = false
   private imports: Record<CaseImportKey, boolean> = resolveCaseImport(undefined)
   private readonly listeners = new Set<(context: CaseContext | null) => void>()
 
@@ -57,10 +59,16 @@ export class CaseContextStore {
       // Portal while still working on it. Another case replaces it.
       return
     }
+    // Every CRM page left open sends its case now and then: only the one the
+    // user opens or looks at may replace the active case. The first one received
+    // after launch is taken as it comes.
+    if (message.sight === 'kept' && this.live && this.context && !this.isCurrent(message.caseKey.id)) return
+    this.live = true
     const now = this.now()
     let next = resolveContextForCase(this.context, message.caseKey, now)
     next = applyObservations(next, filterImported(message.observations, this.imports))
     if (message.lastTask !== undefined && this.imports.lastTask) next = { ...next, lastTask: message.lastTask }
+    if (message.sight === 'opened') next = { ...next, openedAt: now }
     this.set(onlyRqtContext(next))
   }
 

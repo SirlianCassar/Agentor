@@ -1,5 +1,5 @@
-// Top bar: the tab that follows the CRM (with its last cases), the pinned tabs,
-// the call, the quick links and the bridge. Below, the active case: a click on
+// Top bar: the closed cases, one tab per open case, the call, the quick links
+// and the bridge. Below, the active case: a click on
 // a value copies it, dragging it onto a tag of the mail or the task fills it.
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { QuickLinkIcon } from '../../components/QuickLinkIcon'
@@ -22,15 +22,13 @@ export interface CaseBarTab {
   label: string
   title: string
   filled: boolean
-  bound: boolean
-  // The main tab follows the CRM; the others are pinned.
-  main: boolean
+  // Locked: it has no close button.
+  pinned: boolean
+  // No case and no draft: it waits for the next case.
+  blank: boolean
 }
 
-// A case the main tab can go back to. `index` is its place in the history;
-// the current case has none.
-export interface CaseBarHistoryItem {
-  index: number | null
+export interface CaseBarClosedTab {
   label: string
   detail: string
   filled: boolean
@@ -39,10 +37,8 @@ export interface CaseBarHistoryItem {
 export interface CaseBarProps {
   tabs: CaseBarTab[]
   activeId: string
-  canAdd: boolean
-  canPin: boolean
-  // Main tab's cases, the current one first.
-  history: CaseBarHistoryItem[]
+  // The last closed tabs, newest first.
+  closedTabs: CaseBarClosedTab[]
   caseContext: CaseContext | null
   boundNumber: string | null
   available: boolean
@@ -51,9 +47,9 @@ export interface CaseBarProps {
   imports: Record<CaseImportKey, boolean>
   onSelect: (id: string) => void
   onAdd: () => void
-  onPin: () => void
-  onUnpin: (id: string) => void
-  onRecall: (index: number) => void
+  onTogglePin: (id: string) => void
+  onClose: (id: string) => void
+  onReopen: (index: number) => void
   // Resolves to true once the value is in the clipboard.
   onCopy: (value: string) => Promise<boolean>
   onOpenSettings: () => void
@@ -116,9 +112,7 @@ const bridgeText = (available: boolean, bridge: BridgeStatus | null) => {
 export function CaseBar({
   tabs,
   activeId,
-  canAdd,
-  canPin,
-  history,
+  closedTabs,
   caseContext,
   boundNumber,
   available,
@@ -127,9 +121,9 @@ export function CaseBar({
   imports,
   onSelect,
   onAdd,
-  onPin,
-  onUnpin,
-  onRecall,
+  onTogglePin,
+  onClose,
+  onReopen,
   onCopy,
   onOpenSettings,
   settingsLabel,
@@ -153,130 +147,120 @@ export function CaseBar({
     if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current)
     copiedTimer.current = window.setTimeout(() => setCopied(null), COPIED_MS)
   }
-  // Menu of the main tab's last cases.
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const historyRef = useRef<HTMLDivElement | null>(null)
-  useDismiss(historyOpen, historyRef, () => setHistoryOpen(false))
+  const [closedOpen, setClosedOpen] = useState(false)
+  const closedRef = useRef<HTMLDivElement | null>(null)
+  useDismiss(closedOpen, closedRef, () => setClosedOpen(false))
   const [remindOpen, setRemindOpen] = useState(false)
   const remindRef = useRef<HTMLDivElement | null>(null)
   useDismiss(remindOpen, remindRef, () => setRemindOpen(false))
-  const pastCount = history.filter((item) => item.index !== null).length
   const address = caseContext?.fields.customerFull?.value ?? ''
   const productText = caseContext ? productCopyText(caseContext) : ''
   const clientText = caseContext ? clientCopyText(caseContext) : ''
-  const mainTab = tabs.find((tab) => tab.main)
-  const pinnedTabs = tabs.filter((tab) => !tab.main)
   const draftDot = (filled: boolean) =>
     filled ? <span className="case-tab__dot" role="img" aria-label="Brouillon en cours" title="Brouillon en cours" /> : null
-  // The pinned tabs scroll when there are many: the active one stays in view.
-  const pinnedRef = useRef<HTMLDivElement | null>(null)
+  // The tabs scroll when there are many: the active one stays in view.
+  const tabListRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    pinnedRef.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    tabListRef.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeId])
   const bridgeOk = available && bridge?.state === 'listening'
 
   return (
     <header className="case-bar">
       <div className="case-bar__top">
-        <div className="case-bar__tabs" role="tablist" aria-label="Dossiers ouverts">
-          {mainTab ? (
-            <div ref={historyRef} className={`case-tab case-tab--main${mainTab.id === activeId ? ' is-active' : ''}`}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mainTab.id === activeId}
-                className="case-tab__main"
-                title={`${mainTab.bound ? `${mainTab.title}\n` : ''}Cet onglet suit le CRM : il affiche la dernière requête ouverte. Épingle-la pour la garder à côté.`}
-                onClick={() => onSelect(mainTab.id)}
-              >
-                <span className="case-tab__source">CRM</span>
-                <span className="case-tab__label">{mainTab.bound ? mainTab.label : mainTab.filled ? 'Brouillon' : 'En attente'}</span>
-                {draftDot(mainTab.filled)}
-              </button>
-              {pastCount ? (
-                <button
-                  type="button"
-                  className={`case-tab__history${historyOpen ? ' is-open' : ''}`}
-                  title="Derniers dossiers affichés"
-                  aria-label="Derniers dossiers affichés"
-                  aria-haspopup="menu"
-                  aria-expanded={historyOpen}
-                  onClick={() => setHistoryOpen((open) => !open)}
-                >
-                  <UiIcon name="caretDown" />
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="case-tab__pin"
-                title={
-                  canPin
-                    ? 'Épingler : garder ce dossier dans son propre onglet'
-                    : mainTab.bound || mainTab.filled
-                      ? 'Nombre maximal d’onglets atteint : ferme un dossier terminé'
-                      : 'Rien à épingler pour le moment'
-                }
-                aria-label={`Épingler ${mainTab.label}`}
-                disabled={!canPin}
-                onClick={onPin}
-              >
-                <UiIcon name="pin" weight="regular" />
-              </button>
-              {historyOpen ? (
-                <div className="case-history" role="menu" aria-label="Derniers dossiers affichés">
-                  {history.map((item) => (
+        <div className="case-bar__tabs">
+          <div ref={closedRef} className="case-closed">
+            <button
+              type="button"
+              className={`case-closed__toggle${closedOpen ? ' is-open' : ''}`}
+              title="Derniers dossiers fermés"
+              aria-label="Derniers dossiers fermés"
+              aria-haspopup="menu"
+              aria-expanded={closedOpen}
+              onClick={() => setClosedOpen((open) => !open)}
+            >
+              <UiIcon name="list" weight="regular" />
+            </button>
+            {closedOpen ? (
+              <div className="case-history" role="menu" aria-label="Derniers dossiers fermés">
+                {closedTabs.length ? (
+                  closedTabs.map((item, index) => (
                     <button
-                      key={item.index ?? 'current'}
+                      key={index}
                       type="button"
                       role="menuitem"
-                      className={`case-history__item${item.index === null ? ' is-current' : ''}`}
+                      className="case-history__item"
+                      title="Rouvrir dans un onglet"
                       onClick={() => {
-                        setHistoryOpen(false)
-                        if (item.index !== null) onRecall(item.index)
+                        setClosedOpen(false)
+                        onReopen(index)
                       }}
                     >
                       <span className="case-history__label">{item.label}</span>
                       {draftDot(item.filled)}
-                      <span className="case-history__detail">{item.index === null ? 'Affiché' : item.detail}</span>
+                      <span className="case-history__detail">{item.detail}</span>
                     </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          <div ref={pinnedRef} className="case-bar__pinned" onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY }}>
-            {pinnedTabs.map((tab) => (
-              <div key={tab.id} className={`case-tab is-pinned${tab.id === activeId ? ' is-active' : ''}${tab.bound ? '' : ' case-tab--draft'}`}>
+                  ))
+                ) : (
+                  <p className="case-history__empty">Aucun dossier fermé</p>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <div
+            ref={tabListRef}
+            className="case-bar__list"
+            role="tablist"
+            aria-label="Dossiers ouverts"
+            onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY }}
+          >
+            {tabs.map((tab) => (
+              <div
+                key={tab.id}
+                className={`case-tab${tab.pinned ? ' is-pinned' : ''}${tab.id === activeId ? ' is-active' : ''}${tab.blank ? ' is-blank' : ''}`}
+              >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={tab.id === activeId}
                   className="case-tab__main"
-                  title={`${tab.title}\nOnglet épinglé : il reste là jusqu’à ce que tu le fermes.`}
+                  title={tab.blank ? 'Le prochain dossier ouvert dans le CRM s’affichera ici' : tab.title}
                   onClick={() => onSelect(tab.id)}
                 >
-                  <UiIcon name="pin" className="case-tab__icon" />
                   <span className="case-tab__label">{tab.label}</span>
                   {draftDot(tab.filled)}
                 </button>
-                <button
-                  type="button"
-                  className="case-tab__unpin"
-                  title="Fermer : le dossier et son brouillon restent dans les derniers dossiers"
-                  aria-label={`Fermer ${tab.label}`}
-                  onClick={() => onUnpin(tab.id)}
-                >
-                  <UiIcon name="close" weight="bold" />
-                </button>
+                {tab.blank && !tab.pinned ? null : (
+                  <button
+                    type="button"
+                    className="case-tab__action case-tab__pin"
+                    title={tab.pinned ? 'Déverrouiller l’onglet' : 'Verrouiller : l’onglet ne pourra pas être fermé'}
+                    aria-label={`Verrouiller ${tab.label}`}
+                    aria-pressed={tab.pinned}
+                    onClick={() => onTogglePin(tab.id)}
+                  >
+                    <UiIcon name="pin" weight={tab.pinned ? 'fill' : 'regular'} />
+                  </button>
+                )}
+                {tab.pinned || (tab.blank && tabs.length === 1) ? null : (
+                  <button
+                    type="button"
+                    className="case-tab__action"
+                    title="Fermer"
+                    aria-label={`Fermer ${tab.label}`}
+                    onClick={() => onClose(tab.id)}
+                  >
+                    <UiIcon name="close" weight="bold" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
           <button
             type="button"
             className="case-bar__add"
-            title={canAdd ? 'Nouveau brouillon sans dossier' : 'Nombre maximal d’onglets atteint'}
+            title="Nouveau brouillon sans dossier"
             aria-label="Nouveau brouillon"
-            disabled={!canAdd}
             onClick={onAdd}
           >
             <UiIcon name="add" weight="regular" />

@@ -20,12 +20,19 @@ export type ProtectedTextRange = {
   end: number
 }
 
-// Wraps task-skeleton headings (► …) in styled spans for readability. Only color/background may be applied via these classes — never
+// Wraps the titles of the S-Task skeleton (its protected ranges) in styled
+// spans. Only color/background may be applied via this class — never
 // font-weight/size/padding — so the highlight layer keeps aligning with the
 // transparent textarea underneath.
-const decorateTaskSkeletonHtml = (html: string) =>
-  html
-    .replace(/►([^\n<]*)/g, '<span class="editor__task-heading">►$1</span>')
+const highlightWithHeadings = (value: string, headings: ProtectedTextRange[]) => {
+  let html = ''
+  let position = 0
+  for (const { start, end } of headings) {
+    html += `${highlightText(value.slice(position, start))}<span class="editor__task-heading">${highlightText(value.slice(start, end))}</span>`
+    position = end
+  }
+  return html + highlightText(value.slice(position))
+}
 
 export interface TextEditorHandle {
   focus: () => void
@@ -90,11 +97,10 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
     )
 
     const highlighted = useMemo(() => {
-      const base = highlightText(value)
-      const html = decorateTaskSkeleton ? decorateTaskSkeletonHtml(base) : base
+      const html = highlightWithHeadings(value, decorateTaskSkeleton ? normalizedProtectedRanges : [])
       if (!value) return ' '
       return value.endsWith('\n') ? `${html}\n ` : html
-    }, [value, decorateTaskSkeleton])
+    }, [value, decorateTaskSkeleton, normalizedProtectedRanges])
 
     useImperativeHandle(ref, () => ({
       focus: () => textareaRef.current?.focus(),

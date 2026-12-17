@@ -50,6 +50,29 @@ describe('CaseContextStore', () => {
     expect(seen).toEqual([idA, idB])
   })
 
+  it('does not change case for a page left open behind another one', () => {
+    let time = '2026-10-29T08:00:01.000Z'
+    const store = new CaseContextStore(tempFile(), () => time)
+    const seen = (id: string, serial: string, sight: 'opened' | 'shown' | 'kept') =>
+      store.handleBridgeMessage({ ...observed(id, serial), sight } as BridgeMessage)
+    // The first one after launch is taken as it comes.
+    seen(idA, '1', 'kept')
+    expect(store.get()?.caseKey.id).toBe(idA)
+    seen(idB, '2', 'opened')
+    seen(idA, '3', 'kept')
+    expect(store.get()?.caseKey.id).toBe(idB)
+    seen(idB, '4', 'kept')
+    expect(store.get()?.fields.serialNumber?.value).toBe('4')
+    seen(idA, '3', 'shown')
+    expect(store.get()?.caseKey.id).toBe(idA)
+    // Only a new opening moves the date the tabs rely on.
+    time = '2026-10-29T09:00:00.000Z'
+    seen(idA, '3', 'shown')
+    expect(store.get()?.openedAt).toBe('2026-10-29T08:00:01.000Z')
+    seen(idA, '3', 'opened')
+    expect(store.get()?.openedAt).toBe(time)
+  })
+
   it('refuses an edit made for a case that is no longer active', () => {
     const store = new CaseContextStore(tempFile(), () => '2026-10-29T08:00:01.000Z')
     store.handleBridgeMessage(observed(idA, '1'))

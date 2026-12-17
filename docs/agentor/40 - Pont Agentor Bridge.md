@@ -69,6 +69,12 @@ Règles de vie : sondage à 2 s au premier plan, 15 s en arrière-plan, pas de
 renvoi tant que la signature des données ne change pas, renvoi forcé toutes les
 15 s pour qu'un redémarrage d'Agentor se rattrape seul.
 
+Chaque page du CRM restée ouverte envoie donc son dossier. Le champ `sight` dit
+pourquoi : `opened` (la page vient d'ouvrir le dossier), `shown` (elle revient au
+premier plan) ou `kept` (mise à jour d'une page qui reste ouverte). Seuls les
+deux premiers changent le dossier actif ; un `kept` d'un autre dossier est
+ignoré, sauf s'il est le premier reçu depuis le lancement.
+
 ## Sens 2 — application (en place)
 
 Agentor n'a pas de jeton Dataverse : il ne peut rien demander au CRM lui-même.

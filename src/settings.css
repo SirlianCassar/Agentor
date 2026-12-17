@@ -1831,15 +1831,11 @@
   gap: 8px;
 }
 
-.task-format__arrow {
-  color: var(--accent-light);
-}
-
 .task-format__meta {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 0 0 22px;
+  padding: 4px 0 0;
   color: var(--muted);
 }
 
@@ -1852,7 +1848,6 @@
 }
 
 .task-format__error {
-  padding-left: 22px;
   color: var(--danger);
 }
 

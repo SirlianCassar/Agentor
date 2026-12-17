@@ -55,7 +55,7 @@
   min-width: 0;
 }
 
-.case-bar__pinned {
+.case-bar__list {
   display: flex;
   gap: var(--space-1);
   min-width: 0;
@@ -63,7 +63,7 @@
   scrollbar-width: none;
 }
 
-.case-bar__pinned::-webkit-scrollbar {
+.case-bar__list::-webkit-scrollbar {
   display: none;
 }
 
@@ -99,11 +99,6 @@
   color: inherit;
 }
 
-.case-tab__source {
-  color: var(--muted);
-  font-size: calc(11px * var(--text-scale));
-}
-
 .case-tab__label {
   overflow: hidden;
   font-variant-numeric: tabular-nums;
@@ -121,21 +116,11 @@
   opacity: 0.6;
 }
 
-.case-bar .case-tab__icon {
-  width: 12px;
-  height: 12px;
-  min-width: 12px;
-  min-height: 12px;
-  opacity: 0.55;
-}
-
-.case-tab__pin,
-.case-tab__unpin,
-.case-tab__history {
+.case-tab__action {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 24px;
+  width: 22px;
   height: 24px;
   padding: 0;
   border: 0;
@@ -144,50 +129,49 @@
   color: var(--muted);
 }
 
-.case-tab__pin {
+.case-tab__action:last-child {
   margin-right: 3px;
 }
 
-.case-tab__unpin {
-  margin-right: 3px;
-  opacity: 0;
-}
-
-.case-tab:hover .case-tab__unpin,
-.case-tab.is-active .case-tab__unpin,
-.case-tab__unpin:focus-visible {
-  opacity: 1;
-}
-
-.case-bar .case-tab__history .ui-icon,
-.case-bar .case-tab__unpin .ui-icon {
+.case-bar .case-tab__action .ui-icon {
   width: 11px;
   height: 11px;
   min-width: 11px;
   min-height: 11px;
 }
 
-.case-tab__pin:hover:not(:disabled),
-.case-tab__unpin:hover,
-.case-tab__history:hover,
-.case-tab__history.is-open {
+.case-bar .case-tab__pin .ui-icon {
+  width: 13px;
+  height: 13px;
+  min-width: 13px;
+  min-height: 13px;
+}
+
+.case-tab__action:hover {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
 
-/* The main tab follows the CRM: a thin line separates it from the pinned ones. */
-.case-tab--main {
-  margin-right: 5px;
+.case-tab.is-pinned .case-tab__pin {
+  color: var(--text);
 }
 
-.case-tab--main::after {
-  content: '';
-  position: absolute;
-  top: 7px;
-  right: -5px;
-  bottom: 7px;
-  width: 1px;
-  background: var(--border-hover);
+.case-tab.is-blank {
+  color: var(--muted);
+}
+
+.case-tab.is-blank .case-tab__label {
+  font-weight: 400;
+}
+
+.case-closed {
+  position: relative;
+  flex: 0 0 auto;
+  margin-right: var(--space-1);
+}
+
+.case-closed > .case-closed__toggle {
+  border: 1px solid var(--border);
 }
 
 .case-history,
@@ -229,9 +213,10 @@
   color: var(--text);
 }
 
-.case-history__item.is-current {
-  color: var(--text);
-  font-weight: 600;
+.case-history__empty {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--muted);
 }
 
 .case-history__label {
@@ -252,6 +237,7 @@
 }
 
 .case-bar__add,
+.case-closed__toggle,
 .case-bar__settings,
 .quick-link-btn {
   display: grid;
@@ -270,15 +256,13 @@
   color: var(--muted);
 }
 
-.case-bar__add:hover:not(:disabled),
+.case-bar__add:hover,
+.case-closed__toggle:hover,
+.case-closed__toggle.is-open,
 .case-bar__settings:hover,
 .quick-link-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--text);
-}
-
-.case-bar__add:disabled {
-  opacity: 0.4;
 }
 
 /* Violet buttons without text: the call, Troubleshotgun. */
