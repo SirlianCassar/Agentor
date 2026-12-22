@@ -1,4 +1,5 @@
 import type { TrashEntry } from './contents'
+import type { TextMark } from './textMarks'
 
 export type Language = 'fr' | 'en'
 export type InsertMode = 'line' | 'cursor'
@@ -293,6 +294,8 @@ export interface AppData {
   procedures: Procedure[]
   notes: string
   emailDraft: string
+  // Gras, italique, souligné et couleur du mail, en plages du texte.
+  emailMarks?: TextMark[]
   taskDraft: string
   history: HistoryItem[]
   callHistory: HistoryItem[]

@@ -8,10 +8,30 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { ClipboardEventHandler, KeyboardEvent, MouseEventHandler } from 'react'
+import type {
+  ClipboardEventHandler,
+  KeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  MouseEventHandler,
+  RefObject,
+} from 'react'
+import { TextB } from '@phosphor-icons/react/TextB'
+import { TextItalic } from '@phosphor-icons/react/TextItalic'
+import { TextUnderline } from '@phosphor-icons/react/TextUnderline'
 import type { Token } from '../lib/utils'
-import { findTokenAt, highlightText, parseTokens, stripTokenSpacing } from '../lib/utils'
+import { escapeHtml, findTokenAt, highlightText, parseTokens, stripTokenSpacing } from '../lib/utils'
 import { replaceTagAt, TAG_DROP_EVENT, type TagDropDetail } from '../lib/tagDrop'
+import {
+  colorOf,
+  displayColor,
+  formatRuns,
+  isFormatted,
+  normalizeMarks,
+  setColor,
+  TEXT_COLORS,
+  toggleMark,
+  type TextMark,
+} from '../lib/textMarks'
 
 const EMPTY_SELECTOR_SPACER = '\u00A0'.repeat(6)
 
@@ -34,6 +54,41 @@ const highlightWithHeadings = (value: string, headings: ProtectedTextRange[]) =>
   return html + highlightText(value.slice(position))
 }
 
+// Mise en forme du mail dans le calque. Le gras est un contour, l'italique une
+// inclinaison mot par mot : les deux gardent la largeur des caractères, sans
+// quoi le calque ne suivrait plus le textarea. Une balise ne se coupe pas.
+const highlightWithMarks = (value: string, marks: TextMark[]) => {
+  const tokens = parseTokens(value)
+  const snap = (position: number) =>
+    tokens.find((token) => position > token.start && position < token.end)?.start ?? position
+  return formatRuns(value.length, marks, snap)
+    .map((run) => {
+      const segment = value.slice(run.start, run.end)
+      if (!run.bold && !run.italic && !run.underline && !run.color) return highlightText(segment)
+      const classes = ['editor__fmt']
+      if (run.bold) classes.push('editor__fmt--bold')
+      if (run.underline) classes.push('editor__fmt--underline')
+      const style = run.color ? ` style="color:${displayColor(run.color)}"` : ''
+      const inner =
+        run.italic && !parseTokens(segment).length
+          ? segment
+              .split(/(\s+)/)
+              .map((piece) =>
+                !piece || /^\s+$/.test(piece)
+                  ? escapeHtml(piece)
+                  : `<span class="editor__fmt-italic${run.underline ? ' editor__fmt--underline' : ''}">${escapeHtml(piece)}</span>`,
+              )
+              .join('')
+          : highlightText(segment)
+      return `<span class="${classes.join(' ')}"${style}>${inner}</span>`
+    })
+    .join('')
+}
+
+type ToggleFormat = 'bold' | 'italic' | 'underline'
+
+const FORMAT_SHORTCUTS: Record<string, ToggleFormat> = { b: 'bold', i: 'italic', u: 'underline' }
+
 export interface TextEditorHandle {
   focus: () => void
   getSelection: () => { start: number; end: number }
@@ -52,6 +107,9 @@ interface TextEditorProps {
   onPaste?: ClipboardEventHandler<HTMLTextAreaElement>
   protectedRanges?: ProtectedTextRange[]
   decorateTaskSkeleton?: boolean
+  // Mise en forme (mail) : boutons en haut à droite et Ctrl+B/I/U.
+  marks?: TextMark[]
+  onMarksChange?: (marks: TextMark[]) => void
 }
 
 export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
@@ -68,6 +126,8 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
       onPaste,
       protectedRanges = [],
       decorateTaskSkeleton = false,
+      marks,
+      onMarksChange,
     },
     ref,
   ) => {
@@ -81,7 +141,12 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
       null,
     )
     const [autoHeight, setAutoHeight] = useState<number | null>(null)
+    const [formatSelection, setFormatSelection] = useState({ start: 0, end: 0 })
+    const [colorMenuOpen, setColorMenuOpen] = useState(false)
+    const toolbarRef = useRef<HTMLDivElement>(null)
     const isEmpty = !value.trim()
+    const canFormat = Boolean(onMarksChange) && !readOnly
+    const safeMarks = useMemo(() => normalizeMarks(marks, value.length), [marks, value.length])
 
     const normalizedProtectedRanges = useMemo(
       () =>
@@ -97,10 +162,64 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
     )
 
     const highlighted = useMemo(() => {
-      const html = highlightWithHeadings(value, decorateTaskSkeleton ? normalizedProtectedRanges : [])
+      const html = safeMarks.length
+        ? highlightWithMarks(value, safeMarks)
+        : highlightWithHeadings(value, decorateTaskSkeleton ? normalizedProtectedRanges : [])
       if (!value) return ' '
       return value.endsWith('\n') ? `${html}\n ` : html
-    }, [value, decorateTaskSkeleton, normalizedProtectedRanges])
+    }, [value, safeMarks, decorateTaskSkeleton, normalizedProtectedRanges])
+
+    const readSelection = useCallback(() => {
+      const textarea = textareaRef.current
+      return {
+        start: textarea?.selectionStart ?? 0,
+        end: textarea?.selectionEnd ?? 0,
+      }
+    }, [])
+
+    const applyFormat = useCallback(
+      (type: ToggleFormat) => {
+        if (!canFormat || !onMarksChange) return
+        const { start, end } = readSelection()
+        if (start === end) return
+        onMarksChange(toggleMark(safeMarks, type, start, end, value.length))
+      },
+      [canFormat, onMarksChange, readSelection, safeMarks, value.length],
+    )
+
+    const applyColor = useCallback(
+      (color: string | null) => {
+        setColorMenuOpen(false)
+        if (!canFormat || !onMarksChange) return
+        const { start, end } = readSelection()
+        if (start === end) return
+        onMarksChange(setColor(safeMarks, start, end, color, value.length))
+      },
+      [canFormat, onMarksChange, readSelection, safeMarks, value.length],
+    )
+
+    // Sélection posée par le code (insertion d'un modèle, onglet rouvert) : les
+    // boutons suivent aussi, pas seulement à la souris et au clavier.
+    useEffect(() => {
+      if (!canFormat) return
+      const track = () => {
+        if (document.activeElement !== textareaRef.current) return
+        const next = readSelection()
+        setFormatSelection((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
+      }
+      document.addEventListener('selectionchange', track)
+      return () => document.removeEventListener('selectionchange', track)
+    }, [canFormat, readSelection])
+
+    useEffect(() => {
+      if (!colorMenuOpen) return
+      const close = (event: PointerEvent) => {
+        if (toolbarRef.current?.contains(event.target as Node)) return
+        setColorMenuOpen(false)
+      }
+      window.addEventListener('pointerdown', close)
+      return () => window.removeEventListener('pointerdown', close)
+    }, [colorMenuOpen])
 
     useImperativeHandle(ref, () => ({
       focus: () => textareaRef.current?.focus(),
@@ -357,6 +476,14 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
     const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (readOnly) return
       if (!textareaRef.current) return
+      if (canFormat && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+        const format = FORMAT_SHORTCUTS[event.key.toLowerCase()]
+        if (format) {
+          event.preventDefault()
+          applyFormat(format)
+          return
+        }
+      }
       const { selectionStart, selectionEnd } = textareaRef.current
       if (selectionStart === null || selectionEnd === null) return
 
@@ -451,6 +578,7 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
     }
 
     const handleSelect = () => {
+      if (canFormat) setFormatSelection(readSelection())
       if (correctProtectedSelection()) return
       updateActiveSelector()
     }
@@ -484,7 +612,7 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
     return (
       <div className="editor-shell">
         <div
-          className={`editor ${className ?? ''}`}
+          className={`editor ${className ?? ''}${canFormat ? ' editor--formatting' : ''}`}
           ref={editorRef}
           style={editorStyle}
           onContextMenu={onContextMenu}
@@ -524,6 +652,17 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
           />
           {isEmpty && placeholder ? (
             <div className="editor__placeholder">{placeholder}</div>
+          ) : null}
+          {canFormat ? (
+            <FormatToolbar
+              toolbarRef={toolbarRef}
+              marks={safeMarks}
+              selection={formatSelection}
+              colorMenuOpen={colorMenuOpen}
+              onToggle={applyFormat}
+              onColor={applyColor}
+              onColorMenu={() => setColorMenuOpen((open) => !open)}
+            />
           ) : null}
           {!readOnly && activeSelector?.options?.length && selectorBubblePos ? (
             <div
@@ -582,3 +721,98 @@ export const TextEditor = forwardRef<TextEditorHandle, TextEditorProps>(
 )
 
 TextEditor.displayName = 'TextEditor'
+
+const FORMAT_BUTTONS: Array<{ type: ToggleFormat; label: string; key: string; Icon: typeof TextB }> = [
+  { type: 'bold', label: 'Gras', key: 'B', Icon: TextB },
+  { type: 'italic', label: 'Italique', key: 'I', Icon: TextItalic },
+  { type: 'underline', label: 'Souligné', key: 'U', Icon: TextUnderline },
+]
+
+interface FormatToolbarProps {
+  toolbarRef: RefObject<HTMLDivElement>
+  marks: TextMark[]
+  selection: { start: number; end: number }
+  colorMenuOpen: boolean
+  onToggle: (type: ToggleFormat) => void
+  onColor: (color: string | null) => void
+  onColorMenu: () => void
+}
+
+// Les boutons ne prennent pas le focus : la sélection du textarea reste en place.
+function FormatToolbar({
+  toolbarRef,
+  marks,
+  selection,
+  colorMenuOpen,
+  onToggle,
+  onColor,
+  onColorMenu,
+}: FormatToolbarProps) {
+  const hasSelection = selection.end > selection.start
+  const currentColor = hasSelection ? colorOf(marks, selection.start, selection.end) : null
+  const keepFocus = (event: ReactMouseEvent) => event.preventDefault()
+  const idle = hasSelection ? '' : ' is-idle'
+
+  return (
+    <div className="editor__format" ref={toolbarRef} onMouseDown={keepFocus}>
+      {FORMAT_BUTTONS.map(({ type, label, key, Icon }) => {
+        const active = hasSelection && isFormatted(marks, type, selection.start, selection.end)
+        return (
+          <button
+            key={type}
+            type="button"
+            className={`editor__format-btn${active ? ' is-active' : ''}${idle}`}
+            title={`${label} (Ctrl+${key})`}
+            aria-label={label}
+            aria-pressed={active}
+            onClick={() => onToggle(type)}
+          >
+            <Icon size={15} weight="bold" />
+          </button>
+        )
+      })}
+      <span className="editor__format-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className={`editor__format-btn editor__format-color${colorMenuOpen ? ' is-open' : ''}${idle}`}
+        title="Couleur du texte"
+        aria-label="Couleur du texte"
+        aria-haspopup="true"
+        aria-expanded={colorMenuOpen}
+        onClick={onColorMenu}
+      >
+        <span className="editor__format-color-letter">A</span>
+        <span
+          className="editor__format-color-bar"
+          style={{ background: currentColor ? displayColor(currentColor) : undefined }}
+        />
+      </button>
+      {colorMenuOpen ? (
+        <div className="editor__format-palette" role="menu">
+          {TEXT_COLORS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="menuitem"
+              className={`editor__format-swatch${
+                currentColor?.toLowerCase() === option.value ? ' is-active' : ''
+              }`}
+              title={option.label}
+              aria-label={option.label}
+              style={{ background: option.display }}
+              onClick={() => onColor(option.value)}
+            />
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            className="editor__format-swatch editor__format-swatch--none"
+            title="Couleur par défaut"
+            aria-label="Couleur par défaut"
+            onClick={() => onColor(null)}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}

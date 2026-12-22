@@ -33,6 +33,7 @@ import {
   readCrmLibraryId,
 } from './lib/crmTemplateLibrary'
 import { buildCrmTemplateHtml } from './lib/crmTemplateHtml'
+import { formattedTextHtml, marksWithoutChars, remapMarks, type TextMark } from './lib/textMarks'
 import type { TemplateBlock } from './context/bridgeJobs'
 import { fillTemplateFromContext } from './context/templateFill'
 import {
@@ -148,6 +149,7 @@ import { trimDoubleClickSelection } from './lib/dom'
 import {
   buildCompactTaskPreviewText,
   buildStructuredTaskDraft,
+  buildStructuredTaskDraftWithTitle,
   buildTaskDraftFromTemplate,
   buildTaskTemplateContent,
   createEmptyTaskBoxSlot,
@@ -2196,15 +2198,27 @@ function App() {
   const updateEmailDraft = useCallback((next: string, cursor?: number) => {
     if (cursor !== undefined) {
       const normalized = normalizeDraftWithCursor(next, cursor)
-      setData((prev) => ({ ...prev, emailDraft: normalized.value }))
+      setData((prev) => ({
+        ...prev,
+        emailDraft: normalized.value,
+        emailMarks: remapMarks(prev.emailMarks, prev.emailDraft, normalized.value),
+      }))
       requestAnimationFrame(() =>
         emailEditorRef.current?.setSelection(normalized.cursor, normalized.cursor),
       )
       return
     }
     const normalized = normalizeTokenSpacing(next)
-    setData((prev) => ({ ...prev, emailDraft: normalized }))
+    setData((prev) => ({
+      ...prev,
+      emailDraft: normalized,
+      emailMarks: remapMarks(prev.emailMarks, prev.emailDraft, normalized),
+    }))
   }, [normalizeDraftWithCursor])
+
+  const updateEmailMarks = useCallback((marks: TextMark[]) => {
+    setData((prev) => ({ ...prev, emailMarks: marks }))
+  }, [])
 
   const normalizeTaskDraftWithCursor = useCallback(
     (value: string, cursor: number, useSkeleton: boolean) => {
@@ -2459,6 +2473,7 @@ function App() {
     const task = taskBoxes[activeTaskBoxIndex]?.task ?? ''
     return {
       email: data.emailDraft,
+      emailMarks: data.emailMarks ?? [],
       notes: data.notes,
       task: hasTaskBoxContent(task, activeTaskBoxIndex) ? task : '',
       taskSkeletonEnabled: taskBoxUsesSkeleton(activeTaskBoxIndex),
@@ -2466,7 +2481,7 @@ function App() {
       activeTaskBoxIndex,
       savedAt: new Date().toISOString(),
     }
-  }, [activeTaskBoxIndex, data.emailDraft, data.notes, getTaskBoxesSnapshot, hasTaskBoxContent])
+  }, [activeTaskBoxIndex, data.emailDraft, data.emailMarks, data.notes, getTaskBoxesSnapshot, hasTaskBoxContent])
 
   const restoreWorkspace = useCallback(
     (slot: DraftBoxSlot) => {
@@ -2478,7 +2493,7 @@ function App() {
       const activeTask = restoredTaskBoxes[activeIndex]?.task || slot.task || ''
       const useSkeleton = taskBoxUsesSkeleton(activeIndex)
       updateEmailDraft(slot.email, slot.email.length)
-      setData((prev) => ({ ...prev, notes: slot.notes ?? '' }))
+      setData((prev) => ({ ...prev, notes: slot.notes ?? '', emailMarks: slot.emailMarks ?? [] }))
       setTaskDraftBoxes(restoredTaskBoxes)
       setActiveTaskBoxIndex(activeIndex)
       setTaskDraftSkeletonEnabled(useSkeleton)
@@ -2531,7 +2546,9 @@ function App() {
     setData((prev) => {
       const emailDraft = fill(prev.emailDraft)
       const taskDraft = fill(prev.taskDraft)
-      return emailDraft === prev.emailDraft && taskDraft === prev.taskDraft ? prev : { ...prev, emailDraft, taskDraft }
+      if (emailDraft === prev.emailDraft && taskDraft === prev.taskDraft) return prev
+      const emailMarks = remapMarks(prev.emailMarks, prev.emailDraft, emailDraft)
+      return { ...prev, emailDraft, emailMarks, taskDraft }
     })
   }, [caseAutoFill, caseTags, mainWindow, workingCaseValues])
 
@@ -2858,8 +2875,15 @@ function App() {
           linkedTaskTemplate !== undefined &&
           normalizeTaskTemplateKind(linkedTaskTemplate) === 's-task'
         const targetIndex = useSkeleton ? TASK_SKELETON_BOX_INDEX : TASK_FREE_BOX_INDEX
+        // Le titre de la S-Task liée vient avec ses sections.
+        const taskTitle = useSkeleton
+          ? fillLoadedText(stripTokenSpacing(linkedTaskTemplate?.taskTitle ?? '').trim())
+          : ''
         const nextTaskDraft = useSkeleton
-          ? stripLegacyTaskNumbering(buildStructuredTaskDraft(taskSections, taskSectionNames), taskSectionNames)
+          ? stripLegacyTaskNumbering(
+              buildStructuredTaskDraftWithTitle(taskTitle, taskSections, taskSectionNames),
+              taskSectionNames,
+            )
           : buildTaskTemplateContent({ taskSections })
         const snapshot = getTaskBoxesSnapshot()
         setTaskDraftBoxes(
@@ -2878,8 +2902,8 @@ function App() {
   }
 
   const buildExportHtml = useCallback(
-    (text: string) => {
-      const escaped = escapeHtml(text).replace(/\r?\n/g, '<br>')
+    (text: string, marks: TextMark[] = []) => {
+      const escaped = marks.length ? formattedTextHtml(text, marks) : escapeHtml(text).replace(/\r?\n/g, '<br>')
       return `<div style='font-family:${exportFont}; font-size:${exportFontSize}px; line-height:1.5;'>${escaped}</div>`
     },
     [exportFont, exportFontSize],
@@ -2894,7 +2918,8 @@ function App() {
 
     if (!data.emailDraft.trim()) return
     const cleaned = stripTokenSpacing(data.emailDraft)
-    const didCopy = await copyText(cleaned, buildExportHtml(cleaned))
+    const marks = marksWithoutChars(data.emailDraft, data.emailMarks ?? [], (char) => char === '\u200B')
+    const didCopy = await copyText(cleaned, buildExportHtml(cleaned, marks))
     if (!didCopy) {
       setToast('Copie impossible.')
       return
@@ -3869,6 +3894,7 @@ function App() {
       clearArmed={clearArmed} data={data} emailClearPulse={emailClearPulse}
       emailCopied={emailCopied} emailCopyPulse={emailCopyPulse} emailEditorRef={emailEditorRef}
       emailTags={emailTags} handleClearEmail={handleClearEmail} handleCopyEmail={handleCopyEmail}
+      updateEmailMarks={updateEmailMarks}
       mailInsertMode={mailInsertMode} mailInsertModeLabel={mailInsertModeLabel}
       setEmailClearPulse={setEmailClearPulse} setEmailCopyPulse={setEmailCopyPulse}
       triggerPulse={triggerPulse} updateEmailDraft={updateEmailDraft}

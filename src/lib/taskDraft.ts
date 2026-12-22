@@ -2,6 +2,7 @@
    template-section helpers. Pure string logic. */
 import type { ProtectedTextRange } from '../components/TextEditor'
 import { defaultData } from './defaults'
+import type { TextMark } from './textMarks'
 import type { MailTemplate, TaskSectionId, TaskTemplate, TaskTemplateKind } from './types'
 import { padEmptySelectors, stripTokenSpacing } from './utils'
 
@@ -16,6 +17,7 @@ export type TaskBoxSlot = {
 
 export type DraftBoxSlot = {
   email: string
+  emailMarks?: TextMark[]
   notes: string
   task: string
   taskSkeletonEnabled: boolean

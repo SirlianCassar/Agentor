@@ -5,6 +5,7 @@
 import { normalizeRqtNumber, onlyRqtContext, type CaseContext } from '../context/caseContext'
 import { caseLink } from '../context/caseLink'
 import { createEmptyDraftBoxSlot, type DraftBoxSlot } from './taskDraft'
+import { normalizeMarks } from './textMarks'
 
 export const CLOSED_TABS_LIMIT = 10
 
@@ -236,8 +237,11 @@ const parseWorkspace = (raw: unknown): DraftBoxSlot => {
         return { task: asString(source?.task), savedAt: asString(source?.savedAt) }
       })
     : empty.taskBoxes
+  const email = asString(item.email)
+  const emailMarks = normalizeMarks(item.emailMarks, email.length)
   return {
-    email: asString(item.email),
+    email,
+    ...(emailMarks.length ? { emailMarks } : {}),
     notes: asString(item.notes),
     task: asString(item.task),
     taskSkeletonEnabled: item.taskSkeletonEnabled !== false,

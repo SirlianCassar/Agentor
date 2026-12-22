@@ -3,6 +3,7 @@ import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
 import { DeleteIcon } from '../../components/AppIcons'
 import { UiIcon } from '../../components/UiIcon'
 import { TextEditor, type TextEditorHandle } from '../../components/TextEditor'
+import type { TextMark } from '../../lib/textMarks'
 import type { AppData, InsertMode } from '../../lib/types'
 
 export interface MailWorkspaceProps {
@@ -21,6 +22,7 @@ export interface MailWorkspaceProps {
   setEmailCopyPulse: Dispatch<SetStateAction<boolean>>
   triggerPulse: (setPulse: (value: boolean) => void) => void
   updateEmailDraft: (next: string, cursor?: number) => void
+  updateEmailMarks: (marks: TextMark[]) => void
   onOpenTroubleshootgun: () => void
   troubleshootgunOpen: boolean
   // Search over the mail and Troubleshotgun templates.
@@ -45,6 +47,7 @@ export function MailWorkspace({
   setEmailCopyPulse,
   triggerPulse,
   updateEmailDraft,
+  updateEmailMarks,
   onOpenTroubleshootgun,
   troubleshootgunOpen,
   search,
@@ -72,6 +75,8 @@ export function MailWorkspace({
             ref={emailEditorRef}
             value={data.emailDraft}
             onChange={(value) => updateEmailDraft(value)}
+            marks={data.emailMarks}
+            onMarksChange={updateEmailMarks}
             placeholder="Rédigez votre email..."
             className={`editor--email editor--email--${mailInsertMode}`}
           />

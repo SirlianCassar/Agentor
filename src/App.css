@@ -1937,6 +1937,153 @@ button.ghost.confirm {
   inset: 10px;
 }
 
+/* Mise en forme du mail. Les boutons occupent le haut de l'éditeur ; le texte
+   commence en dessous et défile sous eux. */
+.editor--formatting .editor__highlight,
+.editor--formatting .editor__input {
+  padding-top: 40px;
+}
+
+.editor--formatting .editor__placeholder {
+  top: 40px;
+}
+
+/* Le texte sélectionné du textarea, droit et sans gras, cacherait la mise en
+   forme du calque : seul le fond de la sélection est peint. */
+.editor--formatting .editor__input::selection {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.editor__format {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(236, 234, 242, 0.1);
+  border-radius: var(--radius-sm);
+  background: rgba(28, 28, 31, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+.editor__format-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: rgba(236, 234, 242, 0.78);
+  cursor: pointer;
+  transition: background var(--transition-base), color var(--transition-base),
+    border-color var(--transition-base);
+}
+
+.editor__format-btn:hover {
+  background: rgba(236, 234, 242, 0.07);
+  color: var(--text);
+}
+
+.editor__format-btn.is-active,
+.editor__format-btn.is-open {
+  background: rgba(139, 123, 216, 0.2);
+  border-color: rgba(176, 124, 255, 0.34);
+  color: var(--accent-light);
+}
+
+.editor__format-btn.is-idle {
+  color: rgba(236, 234, 242, 0.42);
+}
+
+.editor__format-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: rgba(236, 234, 242, 0.12);
+}
+
+.editor__format-color {
+  flex-direction: column;
+  gap: 1px;
+}
+
+.editor__format-color-letter {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.editor__format-color-bar {
+  width: 13px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(236, 234, 242, 0.42);
+}
+
+.editor__format-palette {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 20px);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(236, 234, 242, 0.12);
+  border-radius: var(--radius-sm);
+  background: #1c1c1f;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.editor__format-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform var(--transition-base), border-color var(--transition-base);
+}
+
+.editor__format-swatch:hover {
+  transform: scale(1.1);
+}
+
+.editor__format-swatch.is-active {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px rgba(236, 234, 242, 0.18);
+}
+
+.editor__format-swatch--none {
+  background:
+    linear-gradient(135deg, transparent 45%, rgba(255, 122, 122, 0.9) 45%, rgba(255, 122, 122, 0.9) 55%, transparent 55%),
+    transparent;
+}
+
+/* Rendu dans le calque : rien qui change la largeur des caractères. */
+.editor__fmt--bold {
+  -webkit-text-stroke: 0.045em currentColor;
+}
+
+.editor__fmt--underline {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.editor__fmt-italic {
+  display: inline-block;
+  transform: skewX(-11deg);
+  transform-origin: 0 80%;
+}
+
 .composer-actions,
 .actions {
   gap: 6px;
