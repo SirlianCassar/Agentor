@@ -101,12 +101,14 @@ async function agentorPortalReadCatalog() {
     .filter((link) => link.href !== current)
     .slice(0, AGENTOR_PORTAL_MAX_SHEETS);
   let next = 0;
+  let opened = 0;
   const worker = async () => {
     while (next < links.length) {
       const link = links[next];
       next += 1;
       try {
         const product = await agentorPortalReadSheet(link);
+        if (product) opened += 1;
         if (product && product.name) products.push(product);
       } catch (_error) {
         // One sheet that does not open leaves the others.
@@ -114,13 +116,16 @@ async function agentorPortalReadCatalog() {
     }
   };
   await Promise.all(Array.from({ length: Math.min(AGENTOR_PORTAL_PARALLEL, links.length) }, worker));
-  return products;
+  return { products, sheets: links.length, opened };
 }
 
 async function agentorPortalRunJob(job) {
   if (job.kind !== "portal.products") return { ok: false, reason: "unknown-kind" };
-  const products = await agentorPortalReadCatalog();
-  if (!products.length) return { ok: false, reason: "empty-portal" };
+  const { products, sheets, opened } = await agentorPortalReadCatalog();
+  // What the page linked to and what could be opened, for the message Agentor shows.
+  if (!products.some((product) => product.parts.length)) {
+    return { ok: false, reason: `empty-portal:${sheets}/${opened}` };
+  }
   return {
     ok: true,
     data: { source: window.location.href.split("#")[0], readAt: new Date().toISOString(), products }

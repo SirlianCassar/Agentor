@@ -33,7 +33,13 @@ import {
   readCrmLibraryId,
 } from './lib/crmTemplateLibrary'
 import { buildCrmTemplateHtml } from './lib/crmTemplateHtml'
-import { applyPortalImport, planPortalImport, type PortalImportProduct } from './lib/portalCatalog'
+import {
+  applyPortalImport,
+  planPortalImport,
+  portalImportError,
+  portalPlanPartCount,
+  type PortalImportProduct,
+} from './lib/portalCatalog'
 import { ImportPicker, type ImportPickerGroup } from './components/ImportPicker'
 import { formattedTextHtml, marksWithoutChars, remapMarks, type TextMark } from './lib/textMarks'
 import type { TemplateBlock } from './context/bridgeJobs'
@@ -345,6 +351,8 @@ function App() {
   const [crmPreviewTemplate, setCrmPreviewTemplate] = useState<MailTemplate | null>(null)
   // What the Portal brought, until the agent chose what to import.
   const [portalImport, setPortalImport] = useState<PortalImportProduct[] | null>(null)
+  // Reading in progress, or why the last reading gave nothing to import.
+  const [portalStatus, setPortalStatus] = useState({ busy: false, error: '' })
   /* The merged body as the CRM wrote it, line by line with its markup, and the family it came
      from. Kept beside the preview for the length of the draft, never stored: it is what lets the
      mail go back into Dynamics with the bold, the lists and the links the template had. */
@@ -2778,22 +2786,31 @@ function App() {
   /* Reads the products and their spare parts on the Portal page open in the
      browser, then lets the agent choose what goes into the SKU groups. */
   const readPortalCatalog = async () => {
-    setToast('Lecture des produits dans le Portal…')
+    if (portalStatus.busy) return
+    setPortalStatus({ busy: true, error: '' })
+    const fail = (error: string) => {
+      setPortalStatus({ busy: false, error })
+      setToast(error)
+    }
     const result = await bridgeJobs.submit({ kind: 'portal.products' })
     if (!result.ok) {
-      setToast(
-        result.reason === 'no-browser'
-          ? 'Aucun onglet Portal ouvert sur une page produit.'
-          : bridgeJobs.reasonLabel(result.reason),
-      )
+      fail(portalImportError(result.reason, bridgeJobs.reasonLabel))
       return
     }
-    if (result.outcome.kind !== 'portal.products') return
+    if (result.outcome.kind !== 'portal.products') {
+      fail('Réponse inattendue d’Agentor Bridge.')
+      return
+    }
     const plan = planPortalImport(result.outcome.catalog, productCatalog)
     if (!plan.length) {
-      setToast(bridgeJobs.reasonLabel('empty-portal'))
+      fail(portalImportError('empty-portal', bridgeJobs.reasonLabel))
       return
     }
+    if (!portalPlanPartCount(plan)) {
+      fail(`${plan.length} produit${plan.length > 1 ? 's' : ''} lu${plan.length > 1 ? 's' : ''} sur le Portal, aucune pièce trouvée sur leur fiche.`)
+      return
+    }
+    setPortalStatus({ busy: false, error: '' })
     setPortalImport(plan)
   }
 
@@ -4623,6 +4640,8 @@ function App() {
                 setSelectedProductCatalogId={setSelectedProductCatalogId}
                 updateProductDraftSparePart={updateProductDraftSparePart}
                 onImportPortal={bridgeJobs.available ? () => void readPortalCatalog() : undefined}
+                portalStatus={portalStatus}
+                onDismissPortalError={() => setPortalStatus({ busy: false, error: '' })}
               />
             ) : null}
             {editTab === 'dashboardSpareParts' && portalImport ? (

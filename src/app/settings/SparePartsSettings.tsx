@@ -24,6 +24,8 @@ export interface SparePartsSettingsProps {
   updateProductDraftSparePart: (sparePartId: string, patch: Partial<SparePart>) => void
   // Reads the products and spare parts of the open Portal page. Absent without the bridge.
   onImportPortal?: () => void
+  portalStatus?: { busy: boolean; error: string }
+  onDismissPortalError?: () => void
 }
 
 export function SparePartsSettings({
@@ -43,6 +45,8 @@ export function SparePartsSettings({
   setSelectedProductCatalogId,
   updateProductDraftSparePart,
   onImportPortal,
+  portalStatus,
+  onDismissPortalError,
 }: SparePartsSettingsProps) {
   return (
     <div className="modal__grid">
@@ -57,6 +61,7 @@ export function SparePartsSettings({
               type="button"
               title="Importer du Portal : produits et pièces de la page Portal ouverte dans le navigateur"
               aria-label="Importer du Portal"
+              disabled={portalStatus?.busy}
               onClick={onImportPortal}
             >
               <UiIcon name="importData" />
@@ -75,6 +80,15 @@ export function SparePartsSettings({
             Nouveau groupe
           </button>
         </div>
+        {portalStatus?.busy ? <div className="portal-status">Lecture du Portal…</div> : null}
+        {portalStatus?.error ? (
+          <div className="portal-status is-error" role="alert">
+            <span>{portalStatus.error}</span>
+            <button type="button" className="icon-btn-sm" title="Fermer" aria-label="Fermer le message" onClick={onDismissPortalError}>
+              <UiIcon name="close" />
+            </button>
+          </div>
+        ) : null}
         <div className="list-card__body">
           {productsSorted.length ? (
             <SortableList

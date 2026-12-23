@@ -2328,3 +2328,31 @@
   flex: 0 0 auto;
   gap: 6px;
 }
+
+.portal-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 12px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.portal-status.is-error {
+  border-color: rgba(231, 127, 124, 0.35);
+  color: var(--danger-light);
+}
+
+.portal-status > span {
+  flex: 1 1 auto;
+}
+
+.settings .portal-status .icon-btn-sm {
+  width: 20px;
+  height: 20px;
+  margin: -2px -4px -2px 0;
+}

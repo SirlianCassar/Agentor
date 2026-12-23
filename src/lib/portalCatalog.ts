@@ -83,3 +83,27 @@ export function applyPortalImport(
   }
   return { groups: next, addedParts, addedGroups }
 }
+
+/* Why the Portal could not be read, in the agent's words. A refusal of the
+   bridge comes as its reason; `empty-portal:<sheets>/<read>` carries what the
+   page linked to and what could be opened. */
+export function portalImportError(reason: string, fallback: (reason: string) => string): string {
+  if (reason === 'no-browser') {
+    return 'Aucune page Portal n’a répondu. Ouvrir sur portalwd.guillemot.fr une fiche produit ou la liste des produits, avec Agentor Bridge 2.0.60 ou plus récent.'
+  }
+  if (reason === 'timeout') return 'Le Portal n’a pas fini la lecture à temps : trop de fiches à ouvrir.'
+  if (reason === 'bridge-off') return 'Agentor Bridge est désactivé : Paramètres › Agentor Bridge.'
+  if (reason === 'unknown-kind') return 'Agentor Bridge est trop ancien pour lire le Portal : installer la version 2.0.60.'
+  if (reason.startsWith('empty-portal')) {
+    const [sheets, opened] = reason.slice('empty-portal:'.length).split('/').map(Number)
+    if (Number.isFinite(sheets) && sheets > 0) {
+      return `Page Portal lue : ${sheets} fiche${sheets > 1 ? 's' : ''} liée${sheets > 1 ? 's' : ''}, ${opened || 0} ouverte${(opened || 0) > 1 ? 's' : ''}, aucune pièce trouvée.`
+    }
+    return 'Page Portal lue, mais aucun produit ni aucune pièce trouvés.'
+  }
+  return fallback(reason)
+}
+
+/** The plan cannot be imported when no product brought a single part. */
+export const portalPlanPartCount = (plan: PortalImportProduct[]) =>
+  plan.reduce((sum, product) => sum + product.parts.length, 0)

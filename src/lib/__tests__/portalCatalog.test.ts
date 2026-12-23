@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parsePortalCatalog, parseBridgeJobResult } from '../../context/bridgeJobs'
-import { applyPortalImport, planPortalImport } from '../portalCatalog'
+import { applyPortalImport, planPortalImport, portalImportError } from '../portalCatalog'
 import type { ProductCatalogItem } from '../types'
 
 const groups: ProductCatalogItem[] = [
@@ -54,5 +54,13 @@ describe('Portal catalog', () => {
     const plan = planPortalImport(catalog, groups)
     const result = applyPortalImport(plan, groups, new Set(), () => 'x')
     expect(result).toMatchObject({ addedParts: 0, addedGroups: 0 })
+  })
+
+  it('says why the Portal gave nothing', () => {
+    const fallback = (reason: string) => `autre:${reason}`
+    expect(portalImportError('no-browser', fallback)).toMatch(/Aucune page Portal/)
+    expect(portalImportError('empty-portal:12/3', fallback)).toBe('Page Portal lue : 12 fiches liées, 3 ouvertes, aucune pièce trouvée.')
+    expect(portalImportError('empty-portal:0/0', fallback)).toBe('Page Portal lue, mais aucun produit ni aucune pièce trouvés.')
+    expect(portalImportError('queue-full', fallback)).toBe('autre:queue-full')
   })
 })

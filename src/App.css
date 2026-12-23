@@ -1411,7 +1411,8 @@ button.ghost.confirm {
   border-radius: var(--radius-sm);
   color: var(--text);
   box-shadow: var(--shadow-pop), var(--edge-highlight);
-  z-index: 60;
+  /* Above the settings and the import window: a message shown from there must be seen. */
+  z-index: 100;
   animation: toastIn 0.32s var(--ease-spring);
 }
 
