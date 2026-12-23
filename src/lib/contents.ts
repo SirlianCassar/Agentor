@@ -3,6 +3,7 @@
    to several items at once. Deleted items go to a trash kept in the data file
    until it is emptied. Pure functions over AppData. */
 import type { AppData, MailTemplate, Snippet, TaskTemplate, TaskTemplateKind } from './types'
+import { buildTaskDraftFromTemplate, normalizeStoredTaskSectionNames, readTaskTemplateText } from './taskDraft'
 
 export type ContentType = 'template' | 'snippet' | 's-task' | 'f-task'
 
@@ -39,6 +40,7 @@ const taskType = (task: TaskTemplate, kindOf: (task: TaskTemplate) => TaskTempla
   kindOf(task) === 's-task' ? 's-task' : 'f-task'
 
 export function contentRows(data: AppData, kindOf: (task: TaskTemplate) => TaskTemplateKind): ContentRow[] {
+  const sectionNames = normalizeStoredTaskSectionNames(data.settings.taskSectionNames)
   return [
     ...data.templates.map((item) => ({
       type: 'template' as const,
@@ -61,7 +63,9 @@ export function contentRows(data: AppData, kindOf: (task: TaskTemplate) => TaskT
       type: taskType(item, kindOf),
       id: item.id,
       name: item.name,
-      content: item.content,
+      // An S-Task is shown whole, title and headings included, so that what is
+      // written here is what a load gives.
+      content: taskType(item, kindOf) === 's-task' ? buildTaskDraftFromTemplate(item, sectionNames).trim() : item.content,
       categoryId: item.categoryId,
       favorite: item.favorite,
       languages: [],
@@ -247,7 +251,13 @@ export function contentUsage(
 
 // Name and text of one item, as the quick editor saves them.
 export const saveContentText = (data: AppData, type: ContentType, id: string, name: string, content: string) =>
-  updateList(data, type, [id], () => (type === 'snippet' ? { title: name, content } : { name, content }))
+  updateList(data, type, [id], () => {
+    if (type === 'snippet') return { title: name, content }
+    if (type === 's-task') {
+      return { name, ...readTaskTemplateText(content, normalizeStoredTaskSectionNames(data.settings.taskSectionNames)) }
+    }
+    return { name, content }
+  })
 
 // Translated versions of a mail template; empty ones are dropped.
 export const saveTranslations = (data: AppData, id: string, translations: Array<{ language: string; content: string }>) =>

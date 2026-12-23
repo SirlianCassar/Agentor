@@ -1,6 +1,6 @@
 // Template preview: pick the language, the mail lines and the task sections to load.
 import type { Dispatch, SetStateAction } from 'react'
-import { getTaskSectionLabel, getTemplateTaskSections, TASK_SECTION_IDS } from '../../lib/taskDraft'
+import { getTaskSectionLabel, getTemplateTaskSections, getTemplateTaskTitle, TASK_SECTION_IDS } from '../../lib/taskDraft'
 import { getTemplateVersion, getTemplateVersions, templateLanguageLabel } from '../../lib/templateLanguages'
 import type { AppData, MailTemplate, TroubleshootgunFolder } from '../../lib/types'
 import { highlightText } from '../../lib/utils'
@@ -42,6 +42,7 @@ export function TemplatePreviewModal({
   const versions = getTemplateVersions(template)
   const emailLines = getTemplateVersion(template, templatePreview.language).content.split(/\r?\n/)
   const taskSections = getTemplateTaskSections(template, data.taskTemplates)
+  const taskTitle = getTemplateTaskTitle(template, data.taskTemplates, taskSectionNames)
   const templateUsesCustomTask =
     template.taskImportMode === 'custom' ||
     template.taskImportMode === 'sections' ||
@@ -109,6 +110,9 @@ export function TemplatePreviewModal({
             <h3>Tâche</h3>
           </label>
         </header>
+        {taskTitle ? (
+          <p className="preview__line preview__title" dangerouslySetInnerHTML={{ __html: highlightText(taskTitle) }} />
+        ) : null}
         {TASK_SECTION_IDS.map((sectionId, index) => {
           const text = taskSections[index]?.trim()
           return (

@@ -45,6 +45,17 @@
       ],
       "run_at": "document_idle",
       "all_frames": false
+    },
+    {
+      "matches": [
+        "https://portalwd.guillemot.fr/*"
+      ],
+      "js": [
+        "content/shared.js",
+        "content/portal-catalog.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ],
   "icons": {

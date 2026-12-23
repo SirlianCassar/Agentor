@@ -23,6 +23,8 @@ export const JOB_PICKUP_MS = 20_000
 // Time the extension has to answer once it fetched the job. The merge is one
 // Dataverse call; the harvest pages through a thousand titles.
 export const JOB_ANSWER_MS = 40_000
+// Reading the Portal opens one product sheet after another.
+const ANSWER_MS_BY_KIND: Partial<Record<BridgeJobRequest['kind'], number>> = { 'portal.products': 180_000 }
 export const MAX_PENDING_JOBS = 20
 
 export interface JobQueueOptions {
@@ -60,7 +62,7 @@ export class JobQueue {
     }
     // A second harvest while one is already waiting would read the whole index
     // twice for the same answer.
-    if (request.kind === 'template.harvest' && this.has('template.harvest')) {
+    if ((request.kind === 'template.harvest' || request.kind === 'portal.products') && this.has(request.kind)) {
       return Promise.resolve({ ok: false, reason: 'already-queued' })
     }
 
@@ -110,9 +112,10 @@ export class JobQueue {
       if (entry.fetchedAt !== null) continue
       if (abilities && !abilities.includes(entry.job.request.kind)) continue
       entry.fetchedAt = this.now()
-      entry.deadline = entry.fetchedAt + this.answerMs
+      const answerMs = Math.max(this.answerMs, ANSWER_MS_BY_KIND[entry.job.request.kind] ?? 0)
+      entry.deadline = entry.fetchedAt + answerMs
       clearTimeout(entry.timer)
-      entry.timer = setTimeout(() => this.expire(entry.job.id), this.answerMs)
+      entry.timer = setTimeout(() => this.expire(entry.job.id), answerMs)
       taken.push(entry.job)
     }
     if (taken.length) this.announce()

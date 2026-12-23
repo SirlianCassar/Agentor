@@ -1,14 +1,19 @@
-// Settings › Modèles du CRM: the harvested index, folded into families.
+// Settings › Modèles du CRM: whether they are imported, the default brand, and
+// which of the harvested templates the mail search gets.
 import { useMemo, useState } from 'react'
-import { CRM_TEMPLATE_BRANDS, type CrmTemplateFamily } from '../../lib/crmTemplates'
-import type { useCrmTemplates } from '../../hooks/useCrmTemplates'
+import { ImportPicker, type ImportPickerGroup } from '../../components/ImportPicker'
+import { CRM_TEMPLATE_BRANDS } from '../../lib/crmTemplates'
+import { crmTemplateIdKey, type useCrmTemplates } from '../../hooks/useCrmTemplates'
 import type { AppSettings } from '../../lib/types'
+import { SettingToggle } from './settingRows'
 
 const BRAND_LABELS: Record<string, string> = { TM: 'Thrustmaster', HR: 'Hercules / DJUCED' }
 
 export interface CrmTemplatesSettingsProps {
   templates: ReturnType<typeof useCrmTemplates>
   setToast: (message: string) => void
+  enabled: boolean
+  ignored: readonly string[]
   // Brand used when the case does not name one, and how to change it.
   defaultBrand: string
   updateSettings: (patch: Partial<AppSettings>) => void
@@ -22,22 +27,43 @@ const formatDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR')
 }
 
-const variantSummary = (family: CrmTemplateFamily) => {
-  const languages = [...new Set(family.variants.map((variant) => variant.language))].sort()
-  const brands = [...new Set(family.variants.map((variant) => variant.brand))].sort()
-  const zones = [...new Set(family.variants.flatMap((variant) => variant.zones))].sort()
-  return { languages, brands, zones }
-}
+export function CrmTemplatesSettings({
+  templates,
+  setToast,
+  enabled,
+  ignored,
+  defaultBrand,
+  updateSettings,
+  onHarvest,
+}: CrmTemplatesSettingsProps) {
+  const { available, state, fullIndex, clear } = templates
+  const [picking, setPicking] = useState(false)
 
-export function CrmTemplatesSettings({ templates, setToast, defaultBrand, updateSettings, onHarvest }: CrmTemplatesSettingsProps) {
-  const { available, state, index, clear } = templates
-  const [filter, setFilter] = useState('')
+  const left = useMemo(() => new Set(ignored.map(crmTemplateIdKey)), [ignored])
+  const allIds = useMemo(() => (state?.entries ?? []).map((entry) => crmTemplateIdKey(entry.id)), [state])
+  const kept = allIds.filter((id) => !left.has(id)).length
 
-  const families = useMemo(() => {
-    const needle = filter.trim().toLowerCase()
-    if (!needle) return index.families
-    return index.families.filter((family) => family.label.toLowerCase().includes(needle))
-  }, [filter, index.families])
+  const groups = useMemo((): ImportPickerGroup[] => {
+    const families = fullIndex.families.map((family) => ({
+      key: family.key,
+      label: family.label,
+      badge: family.logistics ? 'LOG' : undefined,
+      items: family.variants.map((variant) => ({
+        id: crmTemplateIdKey(variant.id),
+        label: variant.title,
+        meta: [variant.brand, variant.language, variant.zones.join(' ')].filter(Boolean).join(' · '),
+      })),
+    }))
+    if (!fullIndex.unclassified.length) return families
+    return [
+      ...families,
+      {
+        key: 'unclassified',
+        label: 'Non classés',
+        items: fullIndex.unclassified.map((entry) => ({ id: crmTemplateIdKey(entry.id), label: entry.title })),
+      },
+    ]
+  }, [fullIndex])
 
   if (!available) {
     return (
@@ -47,147 +73,87 @@ export function CrmTemplatesSettings({ templates, setToast, defaultBrand, update
     )
   }
 
-  if (!state) {
-    return (
-      <div className="settings-page settings-page--narrow">
-        <section className="list-card">
-          <div className="list-card__body">
-            <p className="settings-option__desc">
-              Aucun index pour le moment. Agentor le demande à Agentor Bridge au prochain dossier ouvert dans le CRM :
-              l’extension lit alors les titres des modèles de requête et les envoie ici. Seuls les titres sont gardés,
-              jamais le contenu des mails.
-            </p>
-            {onHarvest ? (
-              <button
-                type="button"
-                className="btn btn--small"
-                title="Demande les titres tout de suite à l’onglet CRM ouvert."
-                onClick={onHarvest}
-              >
-                Récupérer maintenant
-              </button>
-            ) : null}
-          </div>
-        </section>
-      </div>
-    )
-  }
-
-  const total = state.entries.length
-
-  const brandCard = (
-    <section className="list-card list-card--form">
-      <div className="list-card__header">
-        <div className="list-card__title">Marque par défaut</div>
-      </div>
-      <div className="list-card__body">
-        <p className="settings-option__desc">
-          Un produit du CRM porte son modèle, pas sa marque : « T598 », « DJControl Inpulse ». Sans cette marque,
-          aucune famille ne peut être résolue et chaque modèle doit être choisi à la main. Elle n’est utilisée que
-          lorsque le dossier ne la nomme pas, et l’aperçu le dit alors.
-        </p>
-        <select
-          className="text-input"
-          aria-label="Marque par défaut des modèles du CRM"
-          value={defaultBrand}
-          onChange={(event) => updateSettings({ crmTemplateBrand: event.target.value })}
-        >
-          <option value="">Aucune — choisir la variante à la main</option>
-          {CRM_TEMPLATE_BRANDS.map((brand) => (
-            <option key={brand} value={brand}>{BRAND_LABELS[brand] ?? brand}</option>
-          ))}
-        </select>
-      </div>
-    </section>
-  )
-
   return (
     <div className="settings-page settings-page--narrow">
-      {brandCard}
-      <section className="list-card">
-        <div className="list-card__header">
-          <div className="list-card__title">
-            {total} modèles · {index.families.length} familles
-          </div>
-          <div className="list-card__header-actions">
-            {onHarvest ? (
-              <button
-                type="button"
-                className="btn btn--small"
-                title="Relit les titres tout de suite dans l’onglet CRM ouvert."
-                onClick={onHarvest}
-              >
-                Actualiser
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn--small"
-              title="L’index est redemandé au prochain dossier ouvert dans le CRM."
-              onClick={() => {
-                void clear()
-                setToast('Index oublié. Il sera récupéré au prochain dossier.')
-              }}
+      <SettingToggle
+        label="Importer les modèles du CRM"
+        description="Dans la recherche des modèles de mail."
+        checked={enabled}
+        onChange={(checked) => updateSettings({ crmTemplatesEnabled: checked })}
+      />
+      {enabled ? (
+        <>
+          <label className="setting">
+            <span className="setting__text">
+              <strong>Marque par défaut</strong>
+              <small>Quand le dossier ne la nomme pas.</small>
+            </span>
+            <select
+              className="select"
+              aria-label="Marque par défaut des modèles du CRM"
+              value={defaultBrand}
+              onChange={(event) => updateSettings({ crmTemplateBrand: event.target.value })}
             >
-              Oublier
-            </button>
-          </div>
-        </div>
-        <div className="list-card__body">
-          <p className="settings-option__desc">
-            Récupéré le {formatDate(state.fetchedAt)} sur {state.org || '—'}. Les titres seuls sont gardés ; les corps
-            restent dans le CRM, qui les fusionne avec le dossier au moment de les utiliser.
-          </p>
-          <input
-            className="text-input"
-            type="search"
-            value={filter}
-            placeholder="Filtrer les familles"
-            aria-label="Filtrer les familles"
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          <ul className="crm-templates">
-            {families.map((family) => {
-              const { languages, brands, zones } = variantSummary(family)
-              return (
-                <li key={family.key} className="crm-templates__row">
-                  <div className="crm-templates__label">
-                    {family.logistics ? <span className="crm-templates__badge">LOG</span> : null}
-                    {family.label}
-                  </div>
-                  <div className="crm-templates__meta">
-                    <span>{brands.join(' ')}</span>
-                    <span>{languages.join(' ')}</span>
-                    <span>{zones.length ? zones.join(' ') : '—'}</span>
-                    <span className="crm-templates__count">{family.variants.length}</span>
-                  </div>
-                </li>
-              )
-            })}
-            {!families.length ? <li className="crm-templates__row">Aucune famille ne correspond.</li> : null}
-          </ul>
-        </div>
-      </section>
-
-      {index.unclassified.length ? (
-        <section className="list-card">
-          <div className="list-card__header">
-            <div className="list-card__title">{index.unclassified.length} non classés</div>
-          </div>
-          <div className="list-card__body">
-            <p className="settings-option__desc">
-              Ces titres ne suivent pas la convention « marque · langue · zone ». Ils restent listés, et choisissables à
-              la main : rien n’est deviné à leur sujet.
-            </p>
-            <ul className="crm-templates">
-              {index.unclassified.map((entry) => (
-                <li key={entry.id} className="crm-templates__row">
-                  <div className="crm-templates__label">{entry.title}</div>
-                </li>
+              <option value="">Aucune, variante au choix</option>
+              {CRM_TEMPLATE_BRANDS.map((brand) => (
+                <option key={brand} value={brand}>{BRAND_LABELS[brand] ?? brand}</option>
               ))}
-            </ul>
+            </select>
+          </label>
+          <div className="setting">
+            <span className="setting__text">
+              <strong>{state ? `${kept}/${allIds.length} modèles importés` : 'Aucun index'}</strong>
+              <small>
+                {state
+                  ? `${fullIndex.families.length} familles · ${formatDate(state.fetchedAt)} · ${state.org || '—'}`
+                  : 'Récupéré au prochain dossier ouvert dans le CRM.'}
+              </small>
+            </span>
+            <span className="setting__actions">
+              {state ? (
+                <button type="button" className="btn btn--small" onClick={() => setPicking(true)}>
+                  Choisir
+                </button>
+              ) : null}
+              {onHarvest ? (
+                <button type="button" className="btn btn--ghost btn--small" title="Relit les titres dans l’onglet CRM ouvert" onClick={onHarvest}>
+                  {state ? 'Actualiser' : 'Récupérer'}
+                </button>
+              ) : null}
+              {state ? (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  title="L’index est redemandé au prochain dossier ouvert dans le CRM"
+                  onClick={() => {
+                    void clear()
+                    setToast('Index oublié. Il sera récupéré au prochain dossier.')
+                  }}
+                >
+                  Oublier
+                </button>
+              ) : null}
+            </span>
           </div>
-        </section>
+        </>
+      ) : null}
+
+      {picking ? (
+        <ImportPicker
+          title="Modèles du CRM"
+          groups={groups}
+          initialSelected={allIds.filter((id) => !left.has(id))}
+          confirmLabel="Enregistrer"
+          onClose={() => setPicking(false)}
+          onConfirm={(selected) => {
+            const next = allIds.filter((id) => !selected.has(id))
+            // Ids of templates the CRM no longer has stay ignored, in case they come back.
+            const gone = ignored.map(crmTemplateIdKey).filter((id) => !allIds.includes(id))
+            updateSettings({ crmTemplateIgnored: [...new Set([...gone, ...next])] })
+            setPicking(false)
+            setToast(`${selected.size} modèle${selected.size > 1 ? 's' : ''} du CRM importé${selected.size > 1 ? 's' : ''}.`)
+          }}
+        />
       ) : null}
     </div>
   )

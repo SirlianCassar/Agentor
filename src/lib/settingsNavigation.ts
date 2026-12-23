@@ -113,7 +113,7 @@ export const settingsNavigation: SettingsNavSection[] = [
     items: [
       { id: 'connections', label: 'Agentor Bridge', description: 'Réception du dossier ouvert dans le CRM et jeton d’appairage.', icon: 'plug' },
       { id: 'caseImport', label: 'Données importées', description: 'Informations du dossier gardées parmi celles envoyées par Agentor Bridge.', icon: 'importData' },
-      { id: 'crmTemplates', label: 'Modèles du CRM', description: 'Index des modèles de mail récupéré dans le CRM, rangé par famille.', icon: 'importData' },
+      { id: 'crmTemplates', label: 'Modèles du CRM', description: 'Import des modèles de mail du CRM et choix des modèles importés.', icon: 'importData' },
       { id: 'caseTags', label: 'Tags du dossier', description: 'Tag rempli par chaque information du dossier actif, et remplissage automatique.', icon: 'tag' },
       { id: 'productAliases', label: 'Noms de produits', description: 'Nom utilisé dans les mails pour chaque nom de produit du CRM.', icon: 'box' },
       { id: 'tags', label: 'Tags proposés', description: 'Tags proposés pendant la saisie d’un mail ou d’une task.', icon: 'tag' },

@@ -14,7 +14,7 @@ import type { CaseKey } from './caseContext'
 
 export const BRIDGE_JOB_PROTOCOL_VERSION = 2
 
-export const BRIDGE_JOB_KINDS = ['template.harvest', 'template.instantiate', 'mail.compose'] as const
+export const BRIDGE_JOB_KINDS = ['template.harvest', 'template.instantiate', 'mail.compose', 'portal.products'] as const
 export type BridgeJobKind = (typeof BRIDGE_JOB_KINDS)[number]
 
 const MAX_SUBJECT_LENGTH = 400
@@ -47,7 +47,12 @@ export interface MailComposeJob {
   bodyHtml?: string
 }
 
-export type BridgeJobRequest = TemplateInstantiateJob | TemplateHarvestJob | MailComposeJob
+/** Reads the products and their spare parts on the Portal page open in the browser. */
+export interface PortalProductsJob {
+  kind: 'portal.products'
+}
+
+export type BridgeJobRequest = TemplateInstantiateJob | TemplateHarvestJob | MailComposeJob | PortalProductsJob
 
 export interface BridgeJob {
   id: string
@@ -82,10 +87,28 @@ export interface MailComposeOutcome {
   formatted: string[]
 }
 
+export interface PortalSparePart {
+  sku: string
+  name: string
+}
+
+export interface PortalProduct {
+  name: string
+  parts: PortalSparePart[]
+}
+
+export interface PortalCatalog {
+  // The page the products were read from.
+  source: string
+  readAt: string
+  products: PortalProduct[]
+}
+
 export type BridgeJobOutcome =
   | { kind: 'template.instantiate'; template: InstantiatedTemplate }
   | { kind: 'template.harvest'; index: TemplateIndex }
   | { kind: 'mail.compose'; compose: MailComposeOutcome }
+  | { kind: 'portal.products'; catalog: PortalCatalog }
 
 export type BridgeJobResult =
   | { ok: true; outcome: BridgeJobOutcome }
@@ -134,6 +157,12 @@ export function parseBridgeJobResult(kind: BridgeJobKind, raw: unknown): BridgeJ
     }
   }
 
+  if (kind === 'portal.products') {
+    const catalog = parsePortalCatalog(raw.data)
+    if (!catalog) return { ok: false, error: 'invalid-catalog' }
+    return { ok: true, result: { ok: true, outcome: { kind, catalog } } }
+  }
+
   if (kind === 'template.harvest') {
     const parsed = parseTemplateIndex(raw.data)
     if (!parsed.ok) return { ok: false, error: parsed.error }
@@ -165,6 +194,40 @@ function parseTemplateBlocks(raw: unknown): TemplateBlock[] {
     blocks.push({ text: item.text, html })
   }
   return blocks
+}
+
+const MAX_PORTAL_PRODUCTS = 2000
+const MAX_PORTAL_PARTS = 500
+const MAX_PORTAL_TEXT = 200
+
+const portalText = (value: unknown) =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, MAX_PORTAL_TEXT) : ''
+
+/* The products read on the Portal. A part without a SKU cannot be told from the
+   others once in Agentor: it is dropped, as is a product without a name. */
+export function parsePortalCatalog(raw: unknown): PortalCatalog | null {
+  if (!isRecord(raw) || !Array.isArray(raw.products)) return null
+  const products: PortalProduct[] = []
+  for (const item of raw.products.slice(0, MAX_PORTAL_PRODUCTS)) {
+    if (!isRecord(item)) continue
+    const name = portalText(item.name)
+    if (!name) continue
+    const parts: PortalSparePart[] = []
+    const seen = new Set<string>()
+    for (const part of Array.isArray(item.parts) ? item.parts.slice(0, MAX_PORTAL_PARTS) : []) {
+      if (!isRecord(part)) continue
+      const sku = portalText(part.sku).replace(/\s+/g, '')
+      if (!sku || seen.has(sku)) continue
+      seen.add(sku)
+      parts.push({ sku, name: portalText(part.name) })
+    }
+    products.push({ name, parts })
+  }
+  return {
+    source: portalText(raw.source),
+    readAt: portalText(raw.readAt) || new Date().toISOString(),
+    products,
+  }
 }
 
 /** What the extension reads from `GET /v1/jobs`: the job, trimmed to the wire. */
@@ -208,6 +271,7 @@ const JOB_REASON_LABELS: Record<string, string> = {
   'empty-index': "Le CRM n'a renvoyé aucun titre de modèle.",
   'nothing-to-write': 'Rien à écrire dans le formulaire.',
   'unknown-kind': "L'extension est plus ancienne qu'Agentor : mettez-la à jour.",
+  'empty-portal': 'Aucun produit ni aucune pièce lus sur la page Portal ouverte.',
 }
 
 export function bridgeJobReasonLabel(reason: string) {

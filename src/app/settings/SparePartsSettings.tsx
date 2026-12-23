@@ -2,6 +2,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { ButtonIcon, DeleteIcon, MoveIcon } from '../../components/AppIcons'
 import { SortableList } from '../../components/SortableList'
+import { UiIcon } from '../../components/UiIcon'
 import type { ProductCatalogItem, SparePart } from '../../lib/types'
 import { ColumnResizer } from './ColumnResizer'
 
@@ -21,6 +22,8 @@ export interface SparePartsSettingsProps {
   setProductTagsDraftText: Dispatch<SetStateAction<string>>
   setSelectedProductCatalogId: Dispatch<SetStateAction<string | null>>
   updateProductDraftSparePart: (sparePartId: string, patch: Partial<SparePart>) => void
+  // Reads the products and spare parts of the open Portal page. Absent without the bridge.
+  onImportPortal?: () => void
 }
 
 export function SparePartsSettings({
@@ -39,6 +42,7 @@ export function SparePartsSettings({
   setProductTagsDraftText,
   setSelectedProductCatalogId,
   updateProductDraftSparePart,
+  onImportPortal,
 }: SparePartsSettingsProps) {
   return (
     <div className="modal__grid">
@@ -47,6 +51,17 @@ export function SparePartsSettings({
           <div className="list-card__title-group">
             <div className="list-card__title">Groupes SKU</div>
           </div>
+          {onImportPortal ? (
+            <button
+              className="icon-btn-sm"
+              type="button"
+              title="Importer du Portal : produits et pièces de la page Portal ouverte dans le navigateur"
+              aria-label="Importer du Portal"
+              onClick={onImportPortal}
+            >
+              <UiIcon name="importData" />
+            </button>
+          ) : null}
           <button
             className="btn btn--small"
             type="button"

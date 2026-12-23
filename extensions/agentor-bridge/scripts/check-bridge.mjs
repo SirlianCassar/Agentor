@@ -52,6 +52,14 @@ const runner = read("content/job-runner.js");
 for (const kind of ["template.harvest", "template.instantiate", "mail.compose"]) {
   assert.ok(runner.includes(`"${kind}"`), `job-runner.js must handle ${kind}`);
 }
+// The Portal reader answers the one job it is handed, and only reads: no click,
+// no form, no request other than opening the product sheets.
+const portalReader = read("content/portal-catalog.js");
+assert.ok(portalReader.includes('"portal.products"'), "portal-catalog.js must handle portal.products");
+assert.ok(!/\.submit\(|requestSubmit\(|\.click\(|dispatchEvent\(/.test(portalReader), "portal-catalog.js must not act on the page");
+assert.ok(!/method\s*:/i.test(portalReader) && !/\bbody\s*:/.test(portalReader), "portal-catalog.js must only send GET requests");
+assert.ok(read("background.js").includes("isPortalTabSender"), "background.js must tell Portal frames from CRM tabs");
+
 // Filling never submits: no form is sent on the agent's behalf.
 const filler = read("content/form-fill.js");
 assert.ok(!/\.submit\(|requestSubmit\(/.test(filler), "form-fill.js must never submit a form");
@@ -75,5 +83,5 @@ assert.ok(manifest.permissions.includes("scripting") && manifest.permissions.inc
 assert.ok(!manifest.permissions.includes("downloads"), "the export downloads through a link: no downloads permission");
 
 console.log(
-  "Agentor Bridge OK: manifest, identity, listed files, JavaScript syntax, token isolation, job kinds, no form submit and a read-only export."
+  "Agentor Bridge OK: manifest, identity, listed files, JavaScript syntax, token isolation, job kinds, read-only Portal reader, no form submit and a read-only export."
 );

@@ -48,6 +48,7 @@ interface Window {
     submitBridgeJob?: (request: unknown) => Promise<unknown>
     getCrmTemplates?: () => Promise<unknown>
     clearCrmTemplates?: () => Promise<boolean>
+    setCrmTemplatesEnabled?: (enabled: boolean) => Promise<boolean>
     onCrmTemplates?: (callback: (state: unknown) => void) => () => void
     getBridgeStatus?: () => Promise<unknown>
     getBridgeToken?: () => Promise<string>

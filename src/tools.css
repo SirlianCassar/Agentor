@@ -1162,6 +1162,19 @@
   color: var(--muted);
 }
 
+.preview__title {
+  display: block;
+  margin: 0;
+  padding-left: 29px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.preview__title:hover {
+  background: none;
+}
+
 .preview__part.is-off .preview__line {
   opacity: 0.45;
 }

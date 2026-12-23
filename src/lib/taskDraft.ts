@@ -275,7 +275,18 @@ export const insertTaskTextInSection = (
   return buildStructuredTaskDraftWithTitle(leadingContent, contents, sectionNames)
 }
 
-export const normalizeTaskTemplateSections = (task: Partial<TaskTemplate>) => {
+// An S-Task written as a whole task — title, headings, sections — in its text
+// rather than in its fields, as a pasted or older template can be.
+const readStructuredTaskContent = (task: Partial<TaskTemplate>, sectionNames: string[]) => {
+  const content = typeof task.content === 'string' ? task.content : ''
+  if (!content.trim() || !hasRecognizedTaskHeadings(content, sectionNames)) return null
+  return parseStructuredTaskDraftWithLeadingContent(content, sectionNames)
+}
+
+export const normalizeTaskTemplateSections = (
+  task: Partial<TaskTemplate>,
+  sectionNames: string[] = defaultData.settings.taskSectionNames,
+) => {
   const sections = TASK_SECTION_IDS.map((_, index) =>
     typeof task.taskSections?.[index] === 'string' ? task.taskSections[index] : '',
   )
@@ -284,12 +295,26 @@ export const normalizeTaskTemplateSections = (task: Partial<TaskTemplate>) => {
 
   const legacyContent = typeof task.content === 'string' ? task.content : ''
   if (!legacyContent.trim()) return sections
+  const structured = readStructuredTaskContent(task, sectionNames)
+  if (structured) return structured.contents
   const index = getTaskSectionIndex(normalizeTaskSectionId(task.taskSectionId))
   return sections.map((section, sectionIndex) => (sectionIndex === index ? legacyContent : section))
 }
 
-export const getTaskTemplatePreviewText = (task: Partial<TaskTemplate>) => {
+// The line written above the first section. A template without the field but
+// whose text is a whole task gives the line above its first heading.
+export const getTaskTemplateTitle = (
+  task: Partial<TaskTemplate>,
+  sectionNames: string[] = defaultData.settings.taskSectionNames,
+) => {
   const title = stripTokenSpacing(task.taskTitle ?? '').trim()
+  if (title) return title
+  if (task.taskSections?.some((section) => typeof section === 'string' && section.trim())) return ''
+  return stripTokenSpacing(readStructuredTaskContent(task, sectionNames)?.leadingContent ?? '').trim()
+}
+
+export const getTaskTemplatePreviewText = (task: Partial<TaskTemplate>) => {
+  const title = getTaskTemplateTitle(task)
   if (title) return title
   const sections = normalizeTaskTemplateSections(task)
   const preview = sections
@@ -301,12 +326,29 @@ export const getTaskTemplatePreviewText = (task: Partial<TaskTemplate>) => {
 export const buildTaskTemplateContent = (task: Partial<TaskTemplate>) =>
   normalizeTaskTemplateSections(task).filter((section) => section.trim()).join('\n\n')
 
-export const buildTaskDraftFromTemplate = (task: TaskTemplate, sectionNames: string[]) =>
+export const buildTaskDraftFromTemplate = (task: Partial<TaskTemplate>, sectionNames: string[]) =>
   buildStructuredTaskDraftWithTitle(
-    stripTokenSpacing(task.taskTitle ?? '').trim(),
-    normalizeTaskTemplateSections(task),
+    getTaskTemplateTitle(task, sectionNames),
+    normalizeTaskTemplateSections(task, sectionNames),
     sectionNames,
   )
+
+// The fields of an S-Task read back from its whole text, as the Contents
+// screen edits it: the line above the first heading is the title.
+// A text without any heading is the first section, as it was before.
+export const readTaskTemplateText = (text: string, sectionNames: string[]) => {
+  const value = stripTokenSpacing(text)
+  const structured = hasRecognizedTaskHeadings(value, sectionNames)
+  const { contents, leadingContent } = structured
+    ? parseStructuredTaskDraftWithLeadingContent(value, sectionNames)
+    : { contents: TASK_SECTION_IDS.map((_, index) => (index === 0 ? value : '')), leadingContent: '' }
+  const taskSections = contents.map((section) => section.trim())
+  return {
+    taskTitle: leadingContent.trim(),
+    taskSections,
+    content: buildTaskTemplateContent({ taskSections }),
+  }
+}
 
 // Drafts saved before the numbering removal start their title with "(N) ".
 // Only that exact prefix is removed: a title such as "2 manettes HS" stays.
@@ -428,4 +470,19 @@ export const getTemplateTaskSections = (
     ? taskTemplates.find((task) => task.id === template.taskTemplateId)
     : null
   return linkedTask ? normalizeTaskTemplateSections(linkedTask) : TASK_SECTION_IDS.map(() => '')
+}
+
+// The title a mail template brings with its task: only a linked S-Task has one.
+export const getTemplateTaskTitle = (
+  template: MailTemplate,
+  taskTemplates: TaskTemplate[],
+  sectionNames?: string[],
+) => {
+  if (template.taskImportMode === 'none' || template.taskImportMode === 'sections') return ''
+  if (template.taskCustom ?? (!!template.taskText && !template.taskTemplateId)) return ''
+  const linkedTask = template.taskTemplateId
+    ? taskTemplates.find((task) => task.id === template.taskTemplateId)
+    : undefined
+  if (!linkedTask || normalizeTaskTemplateKind(linkedTask) !== 's-task') return ''
+  return getTaskTemplateTitle(linkedTask, sectionNames)
 }

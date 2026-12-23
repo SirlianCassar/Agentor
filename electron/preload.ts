@@ -45,6 +45,7 @@ const api = {
   submitBridgeJob: (request: unknown) => ipcRenderer.invoke('bridge-jobs:submit', request),
   getCrmTemplates: () => ipcRenderer.invoke('crm-templates:get'),
   clearCrmTemplates: () => ipcRenderer.invoke('crm-templates:clear'),
+  setCrmTemplatesEnabled: (enabled: boolean) => ipcRenderer.invoke('crm-templates:set-enabled', enabled),
   onCrmTemplates: (callback: (state: unknown) => void) =>
     subscribe('crm-templates:changed', callback),
   getBridgeStatus: () => ipcRenderer.invoke('bridge:get-status'),

@@ -283,6 +283,11 @@ export interface AppSettings {
   // usual case: a CRM product is named after its model. 'TM' or 'HR'; empty
   // leaves the brand open and the agent picks the variant.
   crmTemplateBrand?: string
+  // The CRM templates in the mail search. On by default.
+  crmTemplatesEnabled?: boolean
+  // CRM templates left out of the search, by template id. A template the CRM
+  // adds later is in, until it is unchecked.
+  crmTemplateIgnored?: string[]
 }
 
 export interface AppData {

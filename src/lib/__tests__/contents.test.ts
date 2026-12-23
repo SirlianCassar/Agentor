@@ -137,8 +137,18 @@ describe('editing from the Contents screen', () => {
     const { saveContentText, saveTranslations } = await import('../contents')
     const d = saveContentText(saveContentText(data(), 'snippet', 's1', 'Merci beaucoup', 'Merci !'), 's-task', 't1', 'SAV', 'z')
     expect(d.snippets[0]).toMatchObject({ title: 'Merci beaucoup', content: 'Merci !' })
-    expect(d.taskTemplates[0]).toMatchObject({ name: 'SAV', content: 'z' })
+    expect(d.taskTemplates[0]).toMatchObject({ name: 'SAV', content: 'z', taskTitle: '', taskSections: ['z', '', '', ''] })
     const t = saveTranslations(d, 'm1', [{ language: 'en', content: 'Hi <CLIENT>' }, { language: 'es', content: '  ' }])
     expect(t.templates[0].translations).toEqual([{ language: 'en', content: 'Hi <CLIENT>' }])
+  })
+
+  it('edits an S-Task whole, title included', async () => {
+    const { saveContentText } = await import('../contents')
+    const d = data()
+    d.taskTemplates[0] = { ...d.taskTemplates[0], taskTitle: '<PRODUIT> // Retour', taskSections: ['Panne', '', '', ''] }
+    const row = contentRows(d, kindOf).find((item) => item.id === 't1')!
+    expect(row.content.split('\n')[0]).toBe('<PRODUIT> // Retour')
+    const saved = saveContentText(d, 's-task', 't1', 'SAV', row.content.replace('<PRODUIT> // Retour', 'T598 // Bruit'))
+    expect(saved.taskTemplates[0]).toMatchObject({ taskTitle: 'T598 // Bruit', taskSections: ['Panne', '', '', ''], content: 'Panne' })
   })
 })

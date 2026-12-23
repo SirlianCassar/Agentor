@@ -530,6 +530,9 @@ type BridgeStatus = BridgeConfig & {
 
 let caseContextStore: CaseContextStore | null = null
 let crmTemplateStore: CrmTemplateStore | null = null
+// Turned off in the settings: nothing is read from the CRM on its own. The
+// window says so as soon as it has read its data.
+let crmTemplatesEnabled = true
 let localBridge: LocalBridge | null = null
 const jobQueue = new JobQueue()
 // A harvest that failed is not retried on the next case push: the index is a
@@ -556,7 +559,7 @@ function setBridgeStatus(status: BridgeStatus) {
    extension's own: a case push is what gives the queue its chance. */
 function requestTemplateHarvest() {
   const templates = crmTemplateStore
-  if (!templates || !templates.wanted() || Date.now() < harvestRetryAt) return
+  if (!crmTemplatesEnabled || !templates || !templates.wanted() || Date.now() < harvestRetryAt) return
   if (jobQueue.has('template.harvest')) return
   void jobQueue.submit({ kind: 'template.harvest' }).then((result) => {
     if (result.ok && result.outcome.kind === 'template.harvest') {
@@ -573,6 +576,7 @@ function readJobRequest(raw: unknown): BridgeJobRequest | null {
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
   if (!value || !isBridgeJobKind(value.kind)) return null
   if (value.kind === 'template.harvest') return { kind: 'template.harvest' }
+  if (value.kind === 'portal.products') return { kind: 'portal.products' }
   if (value.kind === 'template.instantiate') {
     const templateId = String(value.templateId ?? '').replace(/[{}]/g, '').trim().toLowerCase()
     if (!/^[0-9a-f-]{36}$/.test(templateId)) return null
@@ -679,6 +683,10 @@ ipcMain.handle('bridge-jobs:submit', async (_event, raw: unknown): Promise<Bridg
   return result
 })
 ipcMain.handle('crm-templates:get', () => crmTemplateStore?.get() ?? null)
+ipcMain.handle('crm-templates:set-enabled', (_event, enabled: unknown) => {
+  crmTemplatesEnabled = enabled !== false
+  return crmTemplatesEnabled
+})
 ipcMain.handle('crm-templates:clear', () => {
   crmTemplateStore?.clear()
   return true

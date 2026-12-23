@@ -3,6 +3,9 @@ import { defaultData } from '../defaults'
 import {
   buildStructuredTaskDraft,
   buildStructuredTaskDraftWithTitle,
+  buildTaskDraftFromTemplate,
+  getTaskTemplateTitle,
+  getTemplateTaskTitle,
   ensureStructuredTaskDraft,
   hasMeaningfulTaskContent,
   insertTaskTextInSection,
@@ -88,5 +91,29 @@ describe('structureTaskDraftAtCursor', () => {
     const result = structureTaskDraftAtCursor('abc', 3, names)
     expect(result.value).toBe(empty.replace('OVERVIEW ─\n', 'OVERVIEW ─\nabc\n'))
     expect(result.value.slice(0, result.cursor).endsWith('abc')).toBe(true)
+  })
+})
+
+describe('S-Task title on load', () => {
+  const names = ['─ CASE OVERVIEW ─', '─ TIMELINE ─', '─ NEXT ─', '─ NOTES ─']
+
+  it('takes the title field', () => {
+    const draft = buildTaskDraftFromTemplate({ kind: 's-task', taskTitle: 'T598 // Bruit', taskSections: ['a', '', '', ''] }, names)
+    expect(draft.split('\n')[0]).toBe('T598 // Bruit')
+  })
+
+  it('reads the line above the first heading of a template written whole', () => {
+    const content = 'T598 // Bruit\n\n─ CASE OVERVIEW ─\nPanne\n\n─ TIMELINE ─\n\n─ NEXT ─\n\n─ NOTES ─'
+    const task = { kind: 's-task' as const, content }
+    expect(getTaskTemplateTitle(task, names)).toBe('T598 // Bruit')
+    expect(buildTaskDraftFromTemplate(task, names)).toBe(
+      'T598 // Bruit\n\n─ CASE OVERVIEW ─\nPanne\n\n─ TIMELINE ─\n\n─ NEXT ─\n\n─ NOTES ─\n',
+    )
+  })
+
+  it('gives the title of the S-Task linked to a mail template', () => {
+    const tasks = [{ id: 't1', name: 'x', content: '', kind: 's-task' as const, taskTitle: 'Retour' }]
+    expect(getTemplateTaskTitle({ id: 'm', name: 'm', content: '', language: 'fr', taskTemplateId: 't1' }, tasks)).toBe('Retour')
+    expect(getTemplateTaskTitle({ id: 'm', name: 'm', content: '', language: 'fr', taskTemplateId: 't1', taskImportMode: 'none' }, tasks)).toBe('')
   })
 })

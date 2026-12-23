@@ -33,6 +33,8 @@ import {
   readCrmLibraryId,
 } from './lib/crmTemplateLibrary'
 import { buildCrmTemplateHtml } from './lib/crmTemplateHtml'
+import { applyPortalImport, planPortalImport, type PortalImportProduct } from './lib/portalCatalog'
+import { ImportPicker, type ImportPickerGroup } from './components/ImportPicker'
 import { formattedTextHtml, marksWithoutChars, remapMarks, type TextMark } from './lib/textMarks'
 import type { TemplateBlock } from './context/bridgeJobs'
 import { fillTemplateFromContext } from './context/templateFill'
@@ -151,6 +153,8 @@ import {
   buildStructuredTaskDraft,
   buildStructuredTaskDraftWithTitle,
   buildTaskDraftFromTemplate,
+  getTaskTemplateTitle,
+  getTemplateTaskTitle,
   buildTaskTemplateContent,
   createEmptyTaskBoxSlot,
   ensureStructuredTaskDraft,
@@ -300,6 +304,23 @@ import {
 } from './app/appShared'
 
 // Ids given to the copies made from the Contents screen, as in Settings.
+const NO_IGNORED_CRM_TEMPLATES: string[] = []
+const portalImportGroups = (plan: PortalImportProduct[]): ImportPickerGroup[] =>
+  plan.map((product) => {
+    const known = product.parts.filter((part) => part.existing).length
+    return {
+      key: product.key,
+      label: product.name,
+      badge: product.groupId ? undefined : 'nouveau',
+      meta: known ? `${known} déjà là` : undefined,
+      items: product.parts.map((part) => ({
+        id: part.id,
+        label: part.name || part.sku,
+        meta: part.sku,
+        disabled: part.existing,
+      })),
+    }
+  })
 const contentIdPrefix: Record<ContentType, string> = { template: 'tmpl', snippet: 'snip', 's-task': 'task', 'f-task': 'task' }
 const contentSettingsTab: Record<ContentType, SettingsTab> = { template: 'templates', snippet: 'snippets', 's-task': 'sTasks', 'f-task': 'fTasks' }
 
@@ -322,6 +343,8 @@ function App() {
   // The CRM template merged for the open case. Held for the length of the
   // draft, never saved: the bodies live in the CRM, where others edit them.
   const [crmPreviewTemplate, setCrmPreviewTemplate] = useState<MailTemplate | null>(null)
+  // What the Portal brought, until the agent chose what to import.
+  const [portalImport, setPortalImport] = useState<PortalImportProduct[] | null>(null)
   /* The merged body as the CRM wrote it, line by line with its markup, and the family it came
      from. Kept beside the preview for the length of the draft, never stored: it is what lets the
      mail go back into Dynamics with the bold, the lists and the links the template had. */
@@ -1004,7 +1027,9 @@ function App() {
   const mailInsertModeLabel = mailInsertMode === 'line' ? 'À la ligne' : 'Au curseur'
   const zoomValue = Number.isFinite(data.settings.zoom) ? data.settings.zoom : 1
   const caseContextState = useCaseContext()
-  const crmTemplates = useCrmTemplates()
+  const crmTemplatesEnabled = data.settings.crmTemplatesEnabled !== false
+  const crmTemplateIgnored = data.settings.crmTemplateIgnored ?? NO_IGNORED_CRM_TEMPLATES
+  const crmTemplates = useCrmTemplates({ enabled: crmTemplatesEnabled, ignored: crmTemplateIgnored })
   const bridgeJobs = useBridgeJobs()
   // Which `***` of a CRM template takes which value: the families shipped with
   // the app, plus those added in the saved settings.
@@ -2686,7 +2711,9 @@ function App() {
 
   const openTemplatePreview = (template: MailTemplate, folderId?: string) => {
     const taskSections = getTemplateTaskSections(template, data.taskTemplates)
-    const hasTaskContent = taskSections.some((section) => section.trim())
+    const hasTaskContent =
+      taskSections.some((section) => section.trim()) ||
+      Boolean(getTemplateTaskTitle(template, data.taskTemplates, taskSectionNames))
     const language = pickTemplateLanguage(template, {
       country: workingCase?.fields.country?.value,
       lastChosen: readStoredTemplateLanguage(),
@@ -2746,6 +2773,48 @@ function App() {
     if (remaining) {
       setToast(`${remaining} emplacement${remaining > 1 ? 's' : ''} *** à compléter à la main.`)
     }
+  }
+
+  /* Reads the products and their spare parts on the Portal page open in the
+     browser, then lets the agent choose what goes into the SKU groups. */
+  const readPortalCatalog = async () => {
+    setToast('Lecture des produits dans le Portal…')
+    const result = await bridgeJobs.submit({ kind: 'portal.products' })
+    if (!result.ok) {
+      setToast(
+        result.reason === 'no-browser'
+          ? 'Aucun onglet Portal ouvert sur une page produit.'
+          : bridgeJobs.reasonLabel(result.reason),
+      )
+      return
+    }
+    if (result.outcome.kind !== 'portal.products') return
+    const plan = planPortalImport(result.outcome.catalog, productCatalog)
+    if (!plan.length) {
+      setToast(bridgeJobs.reasonLabel('empty-portal'))
+      return
+    }
+    setPortalImport(plan)
+  }
+
+  const confirmPortalImport = (chosen: Set<string>) => {
+    if (!portalImport) return
+    const { groups, addedParts, addedGroups } = applyPortalImport(portalImport, productCatalog, chosen, (kind) =>
+      createId(kind === 'product' ? 'catalog-product' : 'spare'),
+    )
+    setPortalImport(null)
+    if (!addedParts) {
+      setToast('Rien à importer.')
+      return
+    }
+    updateProductCatalog(groups)
+    // The group open in the editor shows its new parts.
+    const open = groups.find((group) => group.id === selectedProductCatalogId)
+    if (open) setProductDraft(getProductCatalogDraft(open))
+    setToast(
+      `${addedParts} SKU importé${addedParts > 1 ? 's' : ''}` +
+        (addedGroups ? `, ${addedGroups} groupe${addedGroups > 1 ? 's' : ''} créé${addedGroups > 1 ? 's' : ''}.` : '.'),
+    )
   }
 
   /* Asks the open CRM tab for the titles of the case templates, now. The same
@@ -2877,7 +2946,7 @@ function App() {
         const targetIndex = useSkeleton ? TASK_SKELETON_BOX_INDEX : TASK_FREE_BOX_INDEX
         // Le titre de la S-Task liée vient avec ses sections.
         const taskTitle = useSkeleton
-          ? fillLoadedText(stripTokenSpacing(linkedTaskTemplate?.taskTitle ?? '').trim())
+          ? fillLoadedText(linkedTaskTemplate ? getTaskTemplateTitle(linkedTaskTemplate, taskSectionNames) : '')
           : ''
         const nextTaskDraft = useSkeleton
           ? stripLegacyTaskNumbering(
@@ -3903,7 +3972,7 @@ function App() {
         <SectionSearch
           className="section-search--mail" entries={mailSearchEntries} productTerms={workingProductTerms}
           categories={mailTemplateCategories}
-          placeholder="Rechercher un modèle de mail ou du CRM" label="Rechercher dans les mails"
+          placeholder={crmTemplatesEnabled ? 'Rechercher un modèle de mail ou du CRM' : 'Rechercher un modèle de mail'} label="Rechercher dans les mails"
           onPick={(entry) => {
             if (entry.kind === 'crm') {
               void openCrmTemplate(entry)
@@ -4470,6 +4539,8 @@ function App() {
               <CrmTemplatesSettings
                 templates={crmTemplates}
                 setToast={setToast}
+                enabled={crmTemplatesEnabled}
+                ignored={crmTemplateIgnored}
                 defaultBrand={crmTemplateBrand}
                 updateSettings={updateSettings}
                 onHarvest={bridgeJobs.available ? () => void harvestCrmTemplates() : undefined}
@@ -4551,6 +4622,17 @@ function App() {
                 setProductTagsDraftText={setProductTagsDraftText}
                 setSelectedProductCatalogId={setSelectedProductCatalogId}
                 updateProductDraftSparePart={updateProductDraftSparePart}
+                onImportPortal={bridgeJobs.available ? () => void readPortalCatalog() : undefined}
+              />
+            ) : null}
+            {editTab === 'dashboardSpareParts' && portalImport ? (
+              <ImportPicker
+                title="Import Portal"
+                groups={portalImportGroups(portalImport)}
+                initialSelected={portalImport.flatMap((product) => product.parts.filter((part) => !part.existing).map((part) => part.id))}
+                confirmLabel="Importer"
+                onClose={() => setPortalImport(null)}
+                onConfirm={confirmPortalImport}
               />
             ) : null}
 

@@ -155,8 +155,12 @@ export const settingsHelp: Record<SettingsTab, SettingsHelpText> = {
     points: ['Une information décochée n’est ni enregistrée, ni affichée, ni mise dans les tags.', 'Le numéro RQT est toujours gardé.'],
   },
   crmTemplates: {
-    purpose: 'Voir les modèles de mail du CRM qu’Agentor connaît.',
-    points: ['Seuls les titres sont gardés ici.', 'La marque par défaut aide à choisir la bonne variante d’un modèle.'],
+    purpose: 'Choisir si les modèles de mail du CRM vont dans la recherche, et lesquels.',
+    points: [
+      'Désactivé, rien n’est lu dans le CRM pour les modèles.',
+      'Un modèle ajouté plus tard dans le CRM est importé tant qu’il n’est pas décoché.',
+      'La marque par défaut aide à choisir la bonne variante d’un modèle.',
+    ],
   },
   caseTags: {
     purpose: 'Choisir le tag rempli par chaque information du dossier.',

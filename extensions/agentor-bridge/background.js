@@ -49,6 +49,20 @@ function isCrmTabSender(sender) {
   );
 }
 
+// The Portal frames only read products for Agentor: that is the one job they
+// are handed.
+const AGENTOR_BRIDGE_PORTAL_JOBS = ["portal.products"];
+
+function isPortalTabSender(sender) {
+  return (
+    !!sender &&
+    sender.id === chrome.runtime.id &&
+    !!sender.tab &&
+    typeof sender.url === "string" &&
+    /^https:\/\/portalwd\.guillemot\.fr\//.test(sender.url)
+  );
+}
+
 function isExtensionPageSender(sender) {
   return (
     !!sender &&
@@ -77,12 +91,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Protocol 2: the page asks for the jobs it is able to run, and posts back
   // what it did. The queue lives in Agentor; nothing is kept here.
   if (message && message.type === "agentor-bridge-jobs") {
-    if (!isCrmTabSender(sender)) {
+    const portal = isPortalTabSender(sender);
+    if (!isCrmTabSender(sender) && !portal) {
       sendResponse({ ok: false, jobs: [] });
       return;
     }
     const abilities = Array.isArray(message.abilities)
-      ? message.abilities.filter((kind) => typeof kind === "string").join(",")
+      ? message.abilities
+          .filter((kind) => typeof kind === "string")
+          .filter((kind) => AGENTOR_BRIDGE_PORTAL_JOBS.includes(kind) === portal)
+          .join(",")
       : "";
     callAgentor(`/v1/jobs?can=${encodeURIComponent(abilities)}`).then(
       (payload) => sendResponse({ ok: true, jobs: (payload && payload.jobs) || [] }),
@@ -91,7 +109,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message && message.type === "agentor-bridge-job-result") {
-    if (!isCrmTabSender(sender) || typeof message.id !== "string") {
+    if ((!isCrmTabSender(sender) && !isPortalTabSender(sender)) || typeof message.id !== "string") {
       sendResponse({ ok: false });
       return;
     }
