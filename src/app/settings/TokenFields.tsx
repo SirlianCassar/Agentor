@@ -55,6 +55,8 @@ interface TokenFieldProps {
   value: string
   placeholder?: string
   className?: string
+  // Class of the field around the input, besides form__field.
+  fieldClassName?: string
   multiline?: boolean
   inputRef?: RefObject<TextField>
   onChange: (next: string) => void
@@ -68,6 +70,7 @@ export function TokenField({
   value,
   placeholder,
   className = '',
+  fieldClassName = '',
   multiline = false,
   inputRef,
   onChange,
@@ -92,7 +95,7 @@ export function TokenField({
     },
   }
   return (
-    <div className="form__field">
+    <div className={`form__field ${fieldClassName}`.trim()}>
       {label ? <label className="form__label" htmlFor={id}>{label}</label> : null}
       {multiline ? (
         <textarea {...shared} ref={ref as RefObject<HTMLTextAreaElement>} className={`textarea ${className}`} />

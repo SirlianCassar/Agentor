@@ -114,16 +114,7 @@ export function buildSearchEntries(sources: SearchSources): SearchEntry[] {
       }),
     ),
   )
-  sources.snippets.forEach((snippet) =>
-    entries.push({
-      kind: 'snippet',
-      id: snippet.id,
-      title: snippet.title,
-      body: `${snippet.content}\n${snippet.taskText ?? ''}`,
-      preview: firstLine(snippet.content),
-      categoryId: snippet.categoryId,
-    }),
-  )
+  sources.snippets.forEach((snippet) => entries.push(snippetSearchEntry(snippet)))
   sources.taskTemplates
     .filter((task) => !task.hiddenFromLists)
     .forEach((task) =>
@@ -183,6 +174,15 @@ export interface SearchOptions {
   // With an empty query: list only the items of the case's product.
   productOnlyWhenEmpty?: boolean
 }
+
+export const snippetSearchEntry = (snippet: Snippet): SearchEntry => ({
+  kind: 'snippet',
+  id: snippet.id,
+  title: snippet.title,
+  body: `${snippet.content}\n${snippet.taskText ?? ''}`,
+  preview: firstLine(snippet.content),
+  categoryId: snippet.categoryId,
+})
 
 export function searchLibrary(entries: SearchEntry[], query: string, options: SearchOptions = {}): SearchGroup[] {
   const terms = options.productTerms ?? []

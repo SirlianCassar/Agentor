@@ -430,6 +430,18 @@ button.case-tile__value:hover {
   text-transform: uppercase;
 }
 
+.library__count {
+  color: var(--muted);
+  font-size: calc(11px * var(--text-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+.library .section-search--snippets {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: none;
+}
+
 .library__list {
   display: flex;
   flex: 1;

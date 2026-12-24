@@ -47,6 +47,7 @@ import { fillTemplateFromContext } from './context/templateFill'
 import {
   getTemplateVersion,
   pickTemplateLanguage,
+  pickTemplateLines,
 } from './lib/templateLanguages'
 import { applyProductAliases, normalizeProductAliases, type ProductAlias } from './context/productAliases'
 import { resolveCaseImport, withoutUnimported } from './context/caseContext'
@@ -2918,11 +2919,7 @@ function App() {
     if (!template) return
 
     const emailLines = fillLoadedText(
-      getTemplateVersion(template, templatePreview.language)
-        .content.split(/\r?\n/)
-        .filter((_, index) => templatePreview.selectedEmailLines[index])
-        .join('\n')
-        .trim(),
+      pickTemplateLines(getTemplateVersion(template, templatePreview.language).content, templatePreview.selectedEmailLines),
     )
 
     if (emailLines) {
@@ -3455,6 +3452,37 @@ function App() {
     updateProductDraftSpareParts(
       productDraft.spareParts.filter((sparePart) => sparePart.id !== sparePartId),
     )
+  }
+
+  // A group goes with its SKU, after confirmation, and leaves no link behind.
+  const deleteProductCatalogItem = (product: ProductCatalogItem) => {
+    const count = product.spareParts.length
+    const parts = count ? ` et ses ${count} SKU` : ''
+    if (!window.confirm(`Supprimer le groupe « ${product.name || 'sans nom'} »${parts} ?`)) return
+    const unlink = (ids: string[] | undefined) => (ids ?? []).filter((id) => id !== product.id)
+    updateProductCatalog(
+      productCatalog
+        .filter((entry) => entry.id !== product.id)
+        .map((entry) => ({
+          ...entry,
+          compatibleProductIds: unlink(entry.compatibleProductIds),
+          editions: (entry.editions ?? []).map((edition) => ({
+            ...edition,
+            compatibleProductIds: unlink(edition.compatibleProductIds),
+          })),
+        })),
+    )
+    updateDashboardProducts(
+      dashboardProducts.map((entry) =>
+        entry.category === 'product' ? entry : { ...entry, compatibleProductIds: unlink(entry.compatibleProductIds) },
+      ),
+    )
+    if (selectedProductCatalogId === product.id) {
+      setSelectedProductCatalogId(null)
+      setProductDraft(getEmptyProductDraft())
+      setProductTagsDraftText('')
+    }
+    setToast(`Groupe « ${product.name || 'sans nom'} » supprimé.`)
   }
 
   const renderIssueBadge = (issues: string[]) =>
@@ -4639,6 +4667,7 @@ function App() {
                 setProductTagsDraftText={setProductTagsDraftText}
                 setSelectedProductCatalogId={setSelectedProductCatalogId}
                 updateProductDraftSparePart={updateProductDraftSparePart}
+                deleteProductCatalogItem={deleteProductCatalogItem}
                 onImportPortal={bridgeJobs.available ? () => void readPortalCatalog() : undefined}
                 portalStatus={portalStatus}
                 onDismissPortalError={() => setPortalStatus({ busy: false, error: '' })}

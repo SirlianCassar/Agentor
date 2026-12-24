@@ -810,8 +810,7 @@
   gap: 1px;
 }
 
-.list-item,
-.troubleshootgun-settings__template {
+.list-item {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -826,14 +825,12 @@
   cursor: pointer;
 }
 
-.list-item:hover,
-.troubleshootgun-settings__template:hover {
+.list-item:hover {
   background: rgba(255, 255, 255, 0.045);
   color: var(--text);
 }
 
-.list-item.is-selected,
-.troubleshootgun-settings__template.is-selected {
+.list-item.is-selected {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
@@ -1162,6 +1159,128 @@
   }
 }
 
+/* Mail editors (Mails, Troubleshotgun): the name, short settings on one
+   line, then the text under its language tabs, down to the bottom. */
+.settings .form--mail .form__main {
+  gap: 10px;
+}
+
+.mail-editor__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mail-editor__head > .form__field {
+  flex: 1 1 auto;
+}
+
+.favorite-toggle--compact {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 15px;
+}
+
+.mail-editor__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 4px;
+}
+
+.lang-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 28px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lang-tabs__tab {
+  display: flex;
+  align-items: center;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+}
+
+.lang-tabs__tab.is-active {
+  border-bottom-color: var(--accent-light);
+}
+
+.lang-tabs__tab > button {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(11.5px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.lang-tabs__tab > button:hover,
+.lang-tabs__tab.is-active > button {
+  color: var(--text);
+}
+
+.lang-tabs__tab > .lang-tabs__remove {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  margin-left: -6px;
+  padding: 0;
+  opacity: 0;
+}
+
+.lang-tabs__tab:hover > .lang-tabs__remove,
+.lang-tabs__remove:focus-visible {
+  opacity: 1;
+}
+
+.lang-tabs__remove svg {
+  width: 9px;
+  height: 9px;
+}
+
+.settings .lang-tabs__add {
+  height: 24px;
+  margin: 0 0 2px auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(11.5px * var(--text-scale));
+  cursor: pointer;
+}
+
+.settings .lang-tabs__add:hover {
+  color: var(--text);
+}
+
+.mail-editor__body {
+  flex: 1 1 auto;
+  padding-top: 8px;
+}
+
+.settings .form--mail .form__side {
+  gap: 18px;
+}
+
+@container editor (min-width: 760px) {
+  .settings .form--mail .mail-editor__body .textarea {
+    flex: 1 1 auto;
+    min-height: 260px;
+    max-height: none;
+    field-sizing: fixed;
+    resize: none;
+  }
+}
+
 /* Tokens to drag into a text */
 .token-chips {
   display: flex;
@@ -1376,17 +1495,6 @@
   font-weight: 600;
 }
 
-.template-translation__bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
-.settings .template-translation__bar .select {
-  width: 200px;
-}
-
 .category-snippet-preview__item {
   display: flex;
   gap: 12px;
@@ -1424,42 +1532,19 @@
   box-shadow: 0 0 0 2px var(--panel-strong), 0 0 0 4px var(--text);
 }
 
-/* Troubleshotgun */
-.troubleshootgun-settings__create-product {
+/* Troubleshotgun: the field that adds a product, above the list. */
+.tsg-add {
   display: flex;
-  gap: 6px;
-  padding: 0 4px 8px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 6px;
 }
 
-.settings .troubleshootgun-settings__create-product .btn {
-  padding: 0 9px;
-}
-
-.troubleshootgun-settings__list {
-  display: grid;
-  gap: 1px;
-}
-
-.troubleshootgun-settings__template {
-  display: block;
-}
-
-.troubleshootgun-settings__template strong,
-.troubleshootgun-settings__template span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.troubleshootgun-settings__template strong {
-  color: var(--text);
-  font-weight: 400;
-}
-
-.troubleshootgun-settings__template span {
-  color: var(--muted);
-  font-size: 0.92em;
+.settings .tsg-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  min-height: 30px;
 }
 
 .spare-parts-editor__item {

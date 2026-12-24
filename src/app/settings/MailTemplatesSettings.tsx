@@ -8,10 +8,11 @@ import { countByCategory, type LibraryFilter, mergeSubsetOrder } from '../../lib
 import type { SettingsTab } from '../../lib/settingsNavigation'
 import { getMailTemplateIssues, type SettingsValidationScope } from '../../lib/settingsValidation'
 import { getTaskSectionLabel, normalizeTaskTemplateKind, TASK_SECTION_IDS } from '../../lib/taskDraft'
-import { getTemplateVersions, TEMPLATE_LANGUAGES, templateLanguageLabel } from '../../lib/templateLanguages'
+import { getTemplateVersions, templateLanguageLabel } from '../../lib/templateLanguages'
 import type { AppData, Language, MailTemplate, MailTemplateCategory, TaskSectionId } from '../../lib/types'
 import { ColumnResizer } from './ColumnResizer'
-import { EditorForm, EditorHeader, FavoriteToggle } from './EditorParts'
+import { useLanguageTab } from '../../hooks/useLanguageTab'
+import { EditorForm, EditorHeader, FavoriteToggle, LanguageTabs } from './EditorParts'
 import { TokenField, type TagFieldHandlers } from './TokenFields'
 
 export interface MailTemplatesSettingsProps {
@@ -68,13 +69,9 @@ export function MailTemplatesSettings({
   templateTaskMode,
 }: MailTemplatesSettingsProps) {
   const translations = templateDraft.translations ?? []
-  const usedLanguages = new Set([templateDraft.language, ...translations.map((item) => item.language)])
-  const nextLanguage = TEMPLATE_LANGUAGES.find((option) => !usedLanguages.has(option.code))
-  const changeTranslation = (index: number, patch: { language?: string; content?: string }) =>
-    setTemplateDraft((prev) => ({
-      ...prev,
-      translations: (prev.translations ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)),
-    }))
+  const otherLanguages = translations.map((item) => item.language).filter((language) => language !== templateDraft.language)
+  const [activeLanguage, setActiveLanguage] = useLanguageTab(selectedTemplateId ?? 'new', templateDraft.language, otherLanguages)
+  const activeTranslation = translations.find((item) => item.language === activeLanguage)
 
   return (
     <div className="modal__grid modal__grid--library">
@@ -195,19 +192,27 @@ export function MailTemplatesSettings({
             <div className="empty-state">Choisis un mail, ou crée-en un.</div>
           ) : (
             <EditorForm
+              className="form--mail"
               main={
                 <>
                   {renderValidationIssues('template', templateDraftIssues)}
-                  <TokenField
-                    tagFields={tagFields}
-                    fieldId="template-name"
-                    label="Nom"
-                    className="input--title"
-                    placeholder="Nom du mail"
-                    value={templateDraft.name}
-                    inputRef={templateNameRef}
-                    onChange={(name) => setTemplateDraft((prev) => ({ ...prev, name }))}
-                  />
+                  <div className="mail-editor__head">
+                    <TokenField
+                      tagFields={tagFields}
+                      fieldId="template-name"
+                      ariaLabel="Nom du mail"
+                      className="input--title"
+                      placeholder="Nom du mail"
+                      value={templateDraft.name}
+                      inputRef={templateNameRef}
+                      onChange={(name) => setTemplateDraft((prev) => ({ ...prev, name }))}
+                    />
+                    <FavoriteToggle
+                      compact
+                      active={Boolean(templateDraft.favorite)}
+                      onToggle={() => setTemplateDraft((prev) => ({ ...prev, favorite: !prev.favorite }))}
+                    />
+                  </div>
                   <div className="form__meta">
                     <label className="form__field">
                       <span className="form__label">Catégorie</span>
@@ -235,27 +240,58 @@ export function MailTemplatesSettings({
                         <option value="en">Anglais</option>
                       </select>
                     </label>
-                    <FavoriteToggle
-                      active={Boolean(templateDraft.favorite)}
-                      onToggle={() => setTemplateDraft((prev) => ({ ...prev, favorite: !prev.favorite }))}
+                  </div>
+                  <div className="mail-editor__text">
+                    <LanguageTabs
+                      main={templateDraft.language}
+                      others={otherLanguages}
+                      active={activeLanguage}
+                      onSelect={setActiveLanguage}
+                      onAdd={(language) => {
+                        setTemplateDraft((prev) => ({
+                          ...prev,
+                          translations: [...(prev.translations ?? []), { language, content: '' }],
+                        }))
+                        setActiveLanguage(language)
+                      }}
+                      onRemove={(language) => {
+                        const translation = translations.find((item) => item.language === language)
+                        if (translation?.content.trim() && !window.confirm(`Retirer la version ${templateLanguageLabel(language).toLowerCase()} ?`)) return
+                        setTemplateDraft((prev) => ({
+                          ...prev,
+                          translations: (prev.translations ?? []).filter((item) => item.language !== language),
+                        }))
+                      }}
+                    />
+                    <TokenField
+                      tagFields={tagFields}
+                      fieldId="template-content"
+                      ariaLabel={`Texte du mail, ${templateLanguageLabel(activeLanguage).toLowerCase()}`}
+                      multiline
+                      fieldClassName="mail-editor__body"
+                      className="textarea--main"
+                      placeholder={activeLanguage === templateDraft.language ? 'Texte du mail' : `Texte en ${templateLanguageLabel(activeLanguage).toLowerCase()}`}
+                      value={activeLanguage === templateDraft.language ? templateDraft.content : activeTranslation?.content ?? ''}
+                      onChange={(content) =>
+                        setTemplateDraft((prev) =>
+                          activeLanguage === prev.language
+                            ? { ...prev, content }
+                            : {
+                                ...prev,
+                                translations: (prev.translations ?? []).map((item) =>
+                                  item.language === activeLanguage ? { ...item, content } : item,
+                                ),
+                              },
+                        )
+                      }
                     />
                   </div>
-                  <TokenField
-                    tagFields={tagFields}
-                    fieldId="template-content"
-                    label="Texte du mail"
-                    multiline
-                    className="textarea--main"
-                    value={templateDraft.content}
-                    onChange={(content) => setTemplateDraft((prev) => ({ ...prev, content }))}
-                  />
                 </>
               }
               side={
                 <>
                   <section className="form__section">
                     <h3>Tâche associée</h3>
-                    <p>Ce que ce mail ajoute à la tâche.</p>
                     <select
                       className="select"
                       aria-label="Ce que le mail ajoute à la tâche"
@@ -338,65 +374,6 @@ export function MailTemplatesSettings({
                             </option>
                           ))}
                       </select>
-                    ) : null}
-                  </section>
-                  <section className="form__section">
-                    <h3>Autres langues</h3>
-                    <p>La langue du pays du dossier est proposée en premier.</p>
-                    {translations.map((translation, index) => (
-                      <div className="template-translation" key={`${translation.language}-${index}`}>
-                        <div className="template-translation__bar">
-                          <select
-                            className="select"
-                            aria-label="Langue de la traduction"
-                            value={translation.language}
-                            onChange={(event) => changeTranslation(index, { language: event.target.value })}
-                          >
-                            {TEMPLATE_LANGUAGES.filter(
-                              (option) => option.code === translation.language || !usedLanguages.has(option.code),
-                            ).map((option) => (
-                              <option key={option.code} value={option.code}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="icon-btn-sm danger"
-                            title="Retirer cette langue"
-                            onClick={() =>
-                              setTemplateDraft((prev) => ({
-                                ...prev,
-                                translations: (prev.translations ?? []).filter((_, at) => at !== index),
-                              }))
-                            }
-                          >
-                            <DeleteIcon />
-                          </button>
-                        </div>
-                        <textarea
-                          className="textarea"
-                          data-token-field
-                          aria-label={`Texte en ${templateLanguageLabel(translation.language)}`}
-                          placeholder={`Texte en ${templateLanguageLabel(translation.language).toLowerCase()}`}
-                          value={translation.content}
-                          onChange={(event) => changeTranslation(index, { content: event.target.value })}
-                        />
-                      </div>
-                    ))}
-                    {nextLanguage ? (
-                      <button
-                        type="button"
-                        className="btn btn--small"
-                        onClick={() =>
-                          setTemplateDraft((prev) => ({
-                            ...prev,
-                            translations: [...(prev.translations ?? []), { language: nextLanguage.code, content: '' }],
-                          }))
-                        }
-                      >
-                        Ajouter une langue
-                      </button>
                     ) : null}
                   </section>
                 </>

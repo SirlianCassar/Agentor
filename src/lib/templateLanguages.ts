@@ -74,3 +74,24 @@ export function pickTemplateLanguage(
   if (hints.lastChosen && available.includes(hints.lastChosen)) return hints.lastChosen
   return available[0]
 }
+
+/* The lines of the mail kept by the preview. Only lines with text can be
+   unchecked: blank lines stay, so the paragraphs of the template remain, and
+   the blank lines around an unchecked line are not doubled. */
+export function pickTemplateLines(content: string, selected: boolean[]) {
+  const kept: string[] = []
+  let dropBlanks = true
+  content.split(/\r?\n/).forEach((line, index) => {
+    if (!line.trim()) {
+      if (!dropBlanks) kept.push('')
+      return
+    }
+    if (selected[index]) {
+      kept.push(line.trimEnd())
+      dropBlanks = false
+      return
+    }
+    dropBlanks = !kept.length || kept[kept.length - 1] === ''
+  })
+  return kept.join('\n').replace(/\n+$/, '')
+}

@@ -89,12 +89,15 @@ export function TemplatePreviewModal({
           ) : null}
         </header>
         {isCrmTemplate ? <p className="preview__note">Déjà rempli par le CRM. Les emplacements restants sont à compléter.</p> : null}
+        {/* Blank lines are kept on import: shown as a gap between paragraphs. */}
         {emailLines.map((line, index) =>
           line.trim() ? (
             <label className="preview__line" key={`${line}-${index}`}>
               <input type="checkbox" checked={Boolean(templatePreview.selectedEmailLines[index])} onChange={(event) => setLine(index, event.target.checked)} />
               <span dangerouslySetInnerHTML={{ __html: highlightText(line.trim()) }} />
             </label>
+          ) : index > 0 && emailLines[index - 1].trim() ? (
+            <span className="preview__gap" key={`gap-${index}`} aria-hidden="true" />
           ) : null,
         )}
       </section>

@@ -22,6 +22,7 @@ export interface SparePartsSettingsProps {
   setProductTagsDraftText: Dispatch<SetStateAction<string>>
   setSelectedProductCatalogId: Dispatch<SetStateAction<string | null>>
   updateProductDraftSparePart: (sparePartId: string, patch: Partial<SparePart>) => void
+  deleteProductCatalogItem: (product: ProductCatalogItem) => void
   // Reads the products and spare parts of the open Portal page. Absent without the bridge.
   onImportPortal?: () => void
   portalStatus?: { busy: boolean; error: string }
@@ -44,6 +45,7 @@ export function SparePartsSettings({
   setProductTagsDraftText,
   setSelectedProductCatalogId,
   updateProductDraftSparePart,
+  deleteProductCatalogItem,
   onImportPortal,
   portalStatus,
   onDismissPortalError,
@@ -122,6 +124,20 @@ export function SparePartsSettings({
                       {product.spareParts.length} SKU
                       {product.packingGuideAvailable ? ', avec guide' : ''}
                     </div>
+                  </div>
+                  <div className="list-item__actions">
+                    <button
+                      className="icon-btn-sm danger"
+                      type="button"
+                      title="Supprimer le groupe et ses SKU"
+                      aria-label={`Supprimer le groupe ${product.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        deleteProductCatalogItem(product)
+                      }}
+                    >
+                      <DeleteIcon />
+                    </button>
                   </div>
                 </div>
               )}

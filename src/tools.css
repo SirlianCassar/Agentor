@@ -1157,6 +1157,11 @@
   font-weight: 500;
 }
 
+.preview__gap {
+  display: block;
+  height: 8px;
+}
+
 .preview__line input:not(:checked) + span,
 .preview__line.is-empty {
   color: var(--muted);
